@@ -1,0 +1,18 @@
+# CasaSim — notas para o assistente
+
+Construtor de casas 3D no estilo The Sims 4 (three.js), interface e documentação em **português**. Documentação completa em [docs/](docs/README.md).
+
+## Comandos
+
+- `npm run build` → gera `CasaSim.html` (offline, dois cliques) e `online/CasaSim.html` (versão publicada).
+- `npm start` → servidor em http://localhost:5173 (no app: `.claude/launch.json`, nome `casasim`).
+- Depuração no navegador: `window.CasaSim` (`S`, `W`, `T`, `edit`, `sync`, `setTool`, `world`).
+
+## Regras
+
+- Código em `src/`; nunca editar `CasaSim.html` à mão (é gerado).
+- Toda mudança de dados via `edit((d) => ...)` de `state.js`.
+- Dados em metros; interface em cm (`measure()` / `cmField()` em `ui.js`). Altura de parede guardada = visível + 0,12 (`wallVisibleH` / `heightToWallH`).
+- Pisos: usar `src/floors.js` (ladrilhos parciais).
+- Cores: `colorRow()` / `matPicker()` já incluem HEX e cores recentes.
+- Depois de mudar o app: compilar, testar no navegador embutido, republicar `online/CasaSim.html` no Artifact https://claude.ai/artifact/EHCqXFG5Y9VJNTXmymyUDt e atualizar `docs/` se o comportamento mudou.

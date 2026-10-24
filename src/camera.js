@@ -1,0 +1,235 @@
+// Controles extras de câmera: painel na tela (bússola + botões), Espaço + arrastar,
+// Shift + setas e deslizar na horizontal no touchpad. Tudo gira em volta do ponto que a câmera olha.
+import * as THREE from 'three';
+import { W, focusOn } from './world.js';
+import { S } from './state.js';
+import { h } from './dom.js';
+import { clamp } from './util.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const MIN_PHI = 0.12;
+const STEP = Math.PI / 4; // um clique nos botões de girar = 45°
+const anim = { az: 0, pol: 0, zoom: 1 };
+const hold = { az: 0, pol: 0, zoom: 0 };
+let spaceDown = false;
+
+const canOrbit = () => !W.walking && !W.planMode;
+
+/** Gira a câmera: dAz em volta do eixo vertical, dPol inclina (para cima/baixo). */
+export function orbit(dAz, dPol = 0) {
+  if (!canOrbit()) return;
+  const c = W.controls, cam = W.camera;
+  const off = cam.position.clone().sub(c.target);
+  const sph = new THREE.Spherical().setFromVector3(off);
+  sph.theta += dAz;
+  sph.phi = clamp(sph.phi + dPol, MIN_PHI, c.maxPolarAngle);
+  off.setFromSpherical(sph);
+  cam.position.copy(c.target).add(off);
+}
+
+function dolly(f) {
+  if (W.planMode) { W.ortho.zoom = clamp(W.ortho.zoom / f, 0.2, 12); W.ortho.updateProjectionMatrix(); return; }
+  const c = W.controls, cam = W.camera;
+  const off = cam.position.clone().sub(c.target);
+  const len = clamp(off.length() * f, c.minDistance, c.maxDistance);
+  cam.position.copy(c.target).add(off.setLength(len));
+}
+
+function centerHouse() {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const levels = S.data.levels || [];
+  const own = levels[S.level]?.walls?.length ? [levels[S.level]] : levels;
+  for (const lv of own) {
+    for (const w of lv.walls || []) {
+      x0 = Math.min(x0, w.x1, w.x2); x1 = Math.max(x1, w.x1, w.x2);
+      z0 = Math.min(z0, w.z1, w.z2); z1 = Math.max(z1, w.z1, w.z2);
+    }
+  }
+  const has = isFinite(x0);
+  const size = has ? Math.max(x1 - x0, z1 - z0) : 10;
+  focusOn(has ? (x0 + x1) / 2 : 0, has ? (z0 + z1) / 2 : 0, clamp(size * 1.9, 10, 60));
+}
+
+function resetAngle() {
+  if (!canOrbit()) return;
+  const c = W.controls, cam = W.camera;
+  const off = cam.position.clone().sub(c.target);
+  const sph = new THREE.Spherical().setFromVector3(off);
+  sph.theta = Math.atan2(16, 22);
+  sph.phi = 0.95;
+  off.setFromSpherical(sph);
+  cam.position.copy(c.target).add(off);
+}
+
+function azimuth() {
+  const off = W.camera.position.clone().sub(W.controls.target);
+  return Math.atan2(off.x, off.z);
+}
+
+function tick(dt) {
+  const k = W.keys;
+  if (canOrbit()) {
+    // Shift + setas: ← → giram, ↑ ↓ inclinam
+    if (k.has('shift')) {
+      if (k.has('arrowleft')) orbit(dt * 1.6);
+      if (k.has('arrowright')) orbit(-dt * 1.6);
+      if (k.has('arrowup')) orbit(0, -dt * 1.0);
+      if (k.has('arrowdown')) orbit(0, dt * 1.0);
+    }
+    if (hold.az || hold.pol) orbit(hold.az * dt, hold.pol * dt);
+    // animação suave dos cliques
+    const f = 1 - Math.exp(-dt * 12);
+    if (Math.abs(anim.az) > 1e-4 || Math.abs(anim.pol) > 1e-4) {
+      const da = Math.abs(anim.az) < 0.002 ? anim.az : anim.az * f;
+      const dp = Math.abs(anim.pol) < 0.002 ? anim.pol : anim.pol * f;
+      orbit(da, dp);
+      anim.az -= da; anim.pol -= dp;
+    }
+  } else { anim.az = anim.pol = 0; }
+  if (hold.zoom) dolly(Math.exp(hold.zoom * dt));
+  if (Math.abs(anim.zoom - 1) > 1e-3) {
+    const s = Math.pow(anim.zoom, Math.min(1, dt * 12));
+    dolly(s); anim.zoom /= s;
+  }
+  updateWidget();
+}
+
+// ---------- Painel na tela ----------
+let el, needle, pad;
+
+/** Botão que gira um passo ao clicar e gira sem parar enquanto está pressionado. */
+function holdBtn(label, title, onStep, onHold) {
+  const b = h('button', { class: 'cam-btn', title, 'aria-label': title, type: 'button' }, label);
+  let timer = null, holding = false;
+  const stop = () => {
+    clearTimeout(timer); timer = null;
+    if (holding) onHold(false);
+    holding = false;
+  };
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
+    holding = false;
+    timer = setTimeout(() => { holding = true; onHold(true); }, 260);
+  });
+  b.addEventListener('pointerup', (e) => {
+    if (e.button !== 0) return;
+    const wasHolding = holding;
+    stop();
+    if (!wasHolding) onStep();
+  });
+  b.addEventListener('pointercancel', stop);
+  b.addEventListener('lostpointercapture', stop);
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onStep(); } });
+  return b;
+}
+
+function buildWidget(stage) {
+  needle = h('div', { class: 'cam-needle' }, h('span', {}, 'N'));
+  pad = h('div', { class: 'cam-pad', title: 'Arraste para girar e inclinar a câmera. Dois cliques: ângulo inicial.' }, needle, h('div', { class: 'cam-dot' }));
+  let last = null;
+  pad.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try { pad.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
+    last = [e.clientX, e.clientY];
+    pad.classList.add('drag');
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!last) return;
+    orbit(-(e.clientX - last[0]) * 0.014, -(e.clientY - last[1]) * 0.01);
+    last = [e.clientX, e.clientY];
+  });
+  const end = () => { last = null; pad.classList.remove('drag'); };
+  pad.addEventListener('pointerup', end);
+  pad.addEventListener('pointercancel', end);
+  pad.addEventListener('dblclick', resetAngle);
+
+  const rotL = holdBtn('⟲', 'Girar para a esquerda (Q)', () => { anim.az += STEP; }, (on) => { hold.az = on ? 1.5 : 0; });
+  const rotR = holdBtn('⟳', 'Girar para a direita (E)', () => { anim.az -= STEP; }, (on) => { hold.az = on ? -1.5 : 0; });
+  const up = holdBtn('▲', 'Inclinar: ver mais de cima (Shift+↑)', () => { anim.pol -= 0.2; }, (on) => { hold.pol = on ? -0.9 : 0; });
+  const down = holdBtn('▼', 'Inclinar: ver mais de lado (Shift+↓)', () => { anim.pol += 0.2; }, (on) => { hold.pol = on ? 0.9 : 0; });
+  const zin = holdBtn('+', 'Aproximar (Z)', () => { anim.zoom *= 0.75; }, (on) => { hold.zoom = on ? -1.2 : 0; });
+  const zout = holdBtn('−', 'Afastar (X)', () => { anim.zoom /= 0.75; }, (on) => { hold.zoom = on ? 1.2 : 0; });
+  const center = h('button', { class: 'cam-btn', type: 'button', title: 'Centralizar na casa', 'aria-label': 'Centralizar na casa', onclick: centerHouse }, '⌖');
+
+  el = h('div', { id: 'camctl', role: 'group', 'aria-label': 'Câmera' },
+    h('div', { class: 'cam-row' }, rotL, pad, rotR),
+    h('div', { class: 'cam-row small' }, up, down, zin, zout, center));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  stage.appendChild(el);
+}
+
+let lastAz = null, lastPlan = null;
+function updateWidget() {
+  if (!el) return;
+  if (lastPlan !== W.planMode) { lastPlan = W.planMode; el.classList.toggle('plan', W.planMode); }
+  if (W.planMode) return;
+  const az = azimuth();
+  if (lastAz !== null && Math.abs(az - lastAz) < 1e-4) return;
+  lastAz = az;
+  // A agulha aponta para o "norte" do terreno (−Z) visto da câmera.
+  needle.style.transform = `rotate(${(az * 180) / Math.PI}deg)`;
+}
+
+// ---------- Mouse e touchpad no 3D ----------
+function canvasHooks() {
+  const cv = W.canvas;
+  let drag = null;
+  // Espaço + arrastar com o botão esquerdo gira (bom para touchpad, sem botão direito)
+  cv.addEventListener('pointerdown', (e) => {
+    if (!spaceDown || e.button !== 0 || !canOrbit()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
+    drag = [e.clientX, e.clientY];
+    document.body.classList.add('cam-grabbing');
+  }, { capture: true });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    e.stopImmediatePropagation();
+    orbit(-(e.clientX - drag[0]) * 0.008, -(e.clientY - drag[1]) * 0.006);
+    drag = [e.clientX, e.clientY];
+  }, { capture: true });
+  const end = (e) => {
+    if (!drag) return;
+    e.stopImmediatePropagation();
+    drag = null;
+    document.body.classList.remove('cam-grabbing');
+  };
+  cv.addEventListener('pointerup', end, { capture: true });
+  cv.addEventListener('pointercancel', end, { capture: true });
+
+  // Touchpad: deslizar dois dedos para os lados gira (para cima/baixo continua sendo zoom).
+  // Shift + roda do mouse também chega aqui como deslize lateral.
+  cv.addEventListener('wheel', (e) => {
+    if (!canOrbit() || e.ctrlKey) return;
+    const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+    if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY) * 1.2 || !dx) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const px = e.deltaMode === 1 ? dx * 16 : dx;
+    orbit(-px * 0.004);
+  }, { capture: true, passive: false });
+
+  const typing = (t) => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || typing(e.target) || W.walking) return;
+    if (e.target.tagName === 'BUTTON') return; // Espaço num botão continua clicando nele
+    e.preventDefault();
+    if (!spaceDown) { spaceDown = true; document.body.classList.add('cam-grab'); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space') return;
+    spaceDown = false;
+    document.body.classList.remove('cam-grab');
+  });
+  window.addEventListener('blur', () => { spaceDown = false; document.body.classList.remove('cam-grab', 'cam-grabbing'); });
+}
+
+export function initCamera(stage) {
+  buildWidget(stage);
+  canvasHooks();
+  W.onFrame.push(tick);
+}

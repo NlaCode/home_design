@@ -1,0 +1,58 @@
+# 04 · Como foi feito
+
+O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code no app desktop) escrevendo o código, testando no navegador embutido e corrigindo os problemas encontrados.
+
+## 1. Pesquisa
+
+- **Modo construção do The Sims 4:** ferramentas de cômodo por arraste, paredes que se recortam para mostrar o interior, troca de andar, telhados automáticos, pintura por lado da parede, Shift para aplicar ao cômodo inteiro, conta-gotas. Referência: [dicas de construção no Sims 4](https://www.thegamer.com/sims-4-level-up-building-skills-tips/).
+- **Programas de arquitetura (SketchUp, Sweet Home 3D, Planner 5D):** planta 2D com cotas, medidas digitadas, exportação 3D, decalque de planta baixa.
+- **Bibliotecas:** [three.js](https://threejs.org) para o 3D; [@imgly/background-removal](https://unpkg.com/@imgly/background-removal@1.5.8/README.md) para remover fundo com IA no navegador; transformers.js (Depth Anything) para estimar profundidade; SDK oficial da Anthropic para o Claude.
+
+## 2. Escolhas técnicas
+
+| Escolha | Motivo |
+|---|---|
+| JavaScript puro + three.js, sem framework de interface | Menos peso, arquivo único, controle total do laço de renderização |
+| esbuild empacotando tudo em **um HTML** | Abre com dois cliques, funciona offline, fácil de copiar para outro computador |
+| Bibliotecas de IA pesadas carregadas **sob demanda** por CDN | Mantém o arquivo em ~1,1 MB; os modelos só baixam se o usuário pedir |
+| Texturas **procedurais** (desenhadas em canvas) | Nenhuma imagem externa; qualquer cor pode tingir qualquer textura |
+| Móveis **feitos de primitivas** (caixas arredondadas, cilindros) | Sem arquivos 3D externos; cada item tem 3 "slots" de cor editáveis |
+| Estado em **JSON + histórico de retratos** | Desfazer/refazer simples e confiável; o mesmo JSON é salvo em arquivo |
+| `sync()` com **hash por elemento** | Só reconstrói a parede/objeto que mudou; a cena continua rápida |
+| Grade de piso de **1 m com ladrilhos parciais** | Simples para pintar cômodos e ainda aceita medidas quebradas (3,45 m) |
+| Claude via SDK com **saída em JSON estruturado** (`output_config.format`) | A IA devolve peças 3D e plantas num formato que o app valida e usa direto |
+
+## 3. Etapas de construção
+
+1. **Base:** `package.json`, `build.mjs`, constantes e utilitários, estado com desfazer/refazer e IndexedDB.
+2. **Motor 3D (`world.js`):** renderizador, céu, sol com sombras, câmeras, grade, terreno, seleção por raycast, recorte automático das paredes, ciclo dia/noite.
+3. **Construção (`build.js`, `tools.js`):** paredes com aberturas, portas e janelas, pisos, telhados (4 estilos), cômodo por arraste, marreta, andares e escadas que abrem o piso.
+4. **Catálogo, mobiliar e pintar (`catalog.js`, `textures.js`):** ~70 móveis, 25 texturas, painel de propriedades.
+5. **Foto → objeto (`imaging.js`, `photo.js`, `objects.js`):** remoção de fundo por k-means nas bordas + preenchimento, contorno Moore + simplificação RDP para o recorte extrudado, mapa de altura por transformada de distância para o "volume", cores dominantes, modelos via IA.
+6. **Extras:** modo Passear, planta 2D com cotas, exportar PNG/GLB, salvar/abrir arquivo, casa de exemplo, ajuda e boas-vindas.
+7. **Teste no navegador e correções** (abaixo).
+8. **Segunda rodada (pedido do usuário):** campo HEX nas cores + cores recentes; medidas exatas em cm para parede, cômodo, porta/janela e móveis; ladrilhos de piso parciais; esta documentação.
+
+## 4. Bugs encontrados nos testes e como foram resolvidos
+
+| Problema | Causa | Correção |
+|---|---|---|
+| Erro de compilação em `ui.js` | Parênteses a mais na tabela de atalhos da ajuda | Contagem corrigida |
+| Porta/janela não encaixava na parede | A prévia abria um buraco na parede e o mouse "atravessava" no movimento seguinte | Placa invisível no vão da prévia + encaixe na parede mais próxima (até 60 cm) quando a parede está recortada |
+| Telhado automático no térreo | Usava o andar atual em vez do mais alto | Procura o andar mais alto com paredes e substitui telhados sobrepostos |
+| Exportar GLB removeria o recorte das paredes na cena | Materiais compartilhados entre a cena e a cópia exportada | Materiais clonados só na cópia |
+| Barra superior cortada em telas de 1280 px | Rótulos de todos os modos visíveis | Rótulos só no modo ativo abaixo de 1440 px |
+| Teto escuro no Passear | Teto recebia pouca luz | Leve emissão no material do teto |
+| Painéis atrapalhando o Passear | Interface continuava visível | Classe `walking` esconde painéis |
+| Cintilação nos cantos entre paredes de cores diferentes | Tampa da ponta de uma parede no mesmo plano da face da outra | Pontas recuadas 3 mm |
+| Piso vazando para fora em medidas quebradas | Pisos só em quadrados de 1 m | Ladrilhos parciais (`floors.js`) |
+| Carregamento travado se o IndexedDB não responder | Promessa sem limite de tempo | Tempo máximo de 2,5 s |
+| Erro ao voltar para Selecionar ou Marreta depois de clicar | As ferramentas guardavam o ponto do clique em `start`, o mesmo nome da função de início | Ponto renomeado para `downPt` e `start` só é chamado se for função |
+
+## 5. Como foi testado
+
+- Servidor local (`serve.mjs`) aberto no navegador embutido do app Claude.
+- Testes reais com mouse: cômodo, parede, porta, telhado, marreta, mobiliar, mudar cor, pintar parede e cômodo, Passear, planta 2D, menu.
+- Testes por script: soltar uma imagem gerada em canvas para testar "Criar com Foto" (fundo removido, recorte, volume, móvel do catálogo); medidas exatas (cômodo 345 × 280 cm conferido com 3,450 × 2,800 m nos dados); HEX `#C0392B` aplicado e salvo nas recentes; largura de sofá 220 → 250 cm.
+- Console do navegador sem erros ao final.
+- Não testado com chave real: "Modelar com IA" e "Planta com IA". Downloads (salvar/exportar) revisados no código, sem baixar arquivos.

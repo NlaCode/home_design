@@ -1,0 +1,154 @@
+// Modo Passear: caminhar pela casa em primeira pessoa
+import * as THREE from 'three';
+import { S } from './state.js';
+import { W, updateVisibility, updateCutaway, setPlanMode } from './world.js';
+import { objectDef } from './objects.js';
+import { OPENINGS } from './build.js';
+import { floorY, LEVEL_H, pointSeg, wallLen, clamp } from './util.js';
+import { h } from './dom.js';
+import { bus } from './bus.js';
+
+const EYE = 1.62, R = 0.25;
+let st = null;
+
+export function startWalk() {
+  if (W.walking) return;
+  if (W.planMode) setPlanMode(false);
+  const c = W.controls;
+  st = {
+    saved: { pos: W.camera.position.clone(), target: c.target.clone(), fov: W.camera.fov },
+    pos: new THREE.Vector3(c.target.x, 0, c.target.z),
+    level: S.level, y: floorY(S.level), yaw: Math.atan2(W.camera.position.x - c.target.x, W.camera.position.z - c.target.z), pitch: 0,
+    dragging: false,
+  };
+  W.walking = true;
+  W.camera.fov = 70;
+  W.camera.updateProjectionMatrix();
+  updateVisibility();
+  updateCutaway(true);
+  const hud = h('div', { id: 'walkhud' },
+    h('div', {}, h('b', {}, '🚶 Passeio'), ' · W A S D andar · mouse olhar (clique para travar o mouse) · Shift correr · Esc sair'),
+    h('button', { class: 'btn', onclick: stopWalk }, 'Sair do passeio'));
+  document.body.appendChild(hud);
+  document.body.classList.add('walking');
+  st.hud = hud;
+  st.onMove = (e) => {
+    if (document.pointerLockElement === W.canvas || st.dragging) {
+      st.yaw -= e.movementX * 0.0025;
+      st.pitch = clamp(st.pitch - e.movementY * 0.0025, -1.3, 1.3);
+    }
+  };
+  st.onDown = (e) => {
+    if (e.button !== 0) return;
+    st.dragging = true;
+    W.canvas.requestPointerLock?.();
+  };
+  st.onUp = () => (st.dragging = false);
+  st.onKey = (e) => { if (e.key === 'Escape' && !document.pointerLockElement) stopWalk(); };
+  W.canvas.addEventListener('pointermove', st.onMove);
+  W.canvas.addEventListener('pointerdown', st.onDown);
+  window.addEventListener('pointerup', st.onUp);
+  window.addEventListener('keydown', st.onKey);
+  st.frame = (dt) => step(dt);
+  W.onFrame.push(st.frame);
+  bus.emit('walk', true);
+}
+
+export function stopWalk() {
+  if (!W.walking) return;
+  document.exitPointerLock?.();
+  W.walking = false;
+  W.camera.fov = st.saved.fov;
+  W.camera.updateProjectionMatrix();
+  W.camera.position.copy(st.saved.pos);
+  W.controls.target.copy(st.saved.target);
+  W.canvas.removeEventListener('pointermove', st.onMove);
+  W.canvas.removeEventListener('pointerdown', st.onDown);
+  window.removeEventListener('pointerup', st.onUp);
+  window.removeEventListener('keydown', st.onKey);
+  W.onFrame.splice(W.onFrame.indexOf(st.frame), 1);
+  st.hud.remove();
+  document.body.classList.remove('walking');
+  st = null;
+  updateVisibility();
+  updateCutaway(true);
+  bus.emit('walk', false);
+}
+
+function blocked(x, z, L) {
+  const lev = S.data.levels[L];
+  if (!lev) return false;
+  for (const w of lev.walls) {
+    const ps = pointSeg(x, z, w.x1, w.z1, w.x2, w.z2);
+    const lim = (w.t || 0.15) / 2 + R;
+    if (ps.d >= lim) continue;
+    if ((w.h || 3) < 0.5) continue;
+    const t = ps.t * ps.len;
+    const door = (w.openings || []).some((o) => {
+      const def = OPENINGS[o.type];
+      return (def?.kind === 'door' || (o.sill || 0) < 0.3) && Math.abs(t - o.t) < o.w / 2 - 0.12 && o.h > 1.8;
+    });
+    if (!door) return true;
+  }
+  return false;
+}
+
+// Altura sobre escadas (andar L e L-1)
+function stairHeight(x, z, L) {
+  for (const Ls of [L, L - 1]) {
+    for (const o of S.data.objects) {
+      if (o.level !== Ls) continue;
+      const def = objectDef(o);
+      if (!def?.stairs) continue;
+      const s = o.s || [1, 1, 1];
+      const dx = x - o.x, dz = z - o.z;
+      const c = Math.cos(-(o.rot || 0)), sn = Math.sin(-(o.rot || 0));
+      const lx = dx * c + dz * sn, lz = -dx * sn + dz * c;
+      const hw = (def.w * s[0]) / 2, hd = (def.d * s[2]) / 2;
+      if (Math.abs(lx) > hw || Math.abs(lz) > hd) continue;
+      let p;
+      if (def.stairs === 'caracol') { let a = Math.atan2(lz, lx); if (a < 0) a += Math.PI * 2; p = clamp(a / (Math.PI * 2 * 0.95), 0, 1); }
+      else p = clamp((hd - lz) / (2 * hd), 0, 1);
+      return { y: floorY(Ls) + p * LEVEL_H, base: Ls, p };
+    }
+  }
+  return null;
+}
+
+function step(dt) {
+  const k = W.keys;
+  const sp = (k.has('shift') ? 5 : 2.4) * dt;
+  const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
+  let mx = 0, mz = 0;
+  if (k.has('w') || k.has('arrowup')) { mx += fx; mz += fz; }
+  if (k.has('s') || k.has('arrowdown')) { mx -= fx; mz -= fz; }
+  if (k.has('a') || k.has('arrowleft')) { mx += fz; mz -= fx; }
+  if (k.has('d') || k.has('arrowright')) { mx -= fz; mz += fx; }
+  const len = Math.hypot(mx, mz);
+  if (len) {
+    mx = (mx / len) * sp; mz = (mz / len) * sp;
+    const L = st.level;
+    if (!blocked(st.pos.x + mx, st.pos.z, L)) st.pos.x += mx;
+    if (!blocked(st.pos.x, st.pos.z + mz, L)) st.pos.z += mz;
+  }
+  const sh = stairHeight(st.pos.x, st.pos.z, st.level);
+  let ty;
+  if (sh) {
+    ty = sh.y;
+    st.onStairs = sh;
+  } else {
+    if (st.onStairs) {
+      // saiu da escada: decide o andar pela altura
+      const top = st.onStairs.p > 0.5;
+      st.level = clamp(st.onStairs.base + (top ? 1 : 0), 0, S.data.levels.length - 1);
+      st.onStairs = null;
+    }
+    ty = floorY(st.level);
+  }
+  st.y += (ty - st.y) * Math.min(1, dt * 12);
+  W.camera.position.set(st.pos.x, st.y + EYE, st.pos.z);
+  const look = new THREE.Vector3(st.pos.x - Math.sin(st.yaw) * Math.cos(st.pitch), st.y + EYE + Math.sin(st.pitch), st.pos.z - Math.cos(st.yaw) * Math.cos(st.pitch));
+  W.camera.lookAt(look);
+}
+
+export { wallLen };

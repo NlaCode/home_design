@@ -1,0 +1,53 @@
+// Pequenos utilitários de interface
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+export function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+
+export function toast(msg, type = 'info', ms = 3200) {
+  const box = $('#toasts');
+  if (!box) return;
+  const t = h('div', { class: 'toast ' + type }, msg);
+  box.appendChild(t);
+  setTimeout(() => t.classList.add('out'), ms);
+  setTimeout(() => t.remove(), ms + 400);
+}
+
+export function modal(title, body, opts = {}) {
+  const back = h('div', { class: 'modal-back' });
+  const close = () => { back.remove(); opts.onClose?.(); };
+  const box = h('div', { class: 'modal ' + (opts.cls || '') },
+    h('div', { class: 'modal-head' }, h('h2', {}, title), h('button', { class: 'icon-btn', title: 'Fechar', onclick: close }, '✕')),
+    h('div', { class: 'modal-body' }, body));
+  back.appendChild(box);
+  back.addEventListener('pointerdown', (e) => { if (e.target === back && !opts.sticky) close(); });
+  document.body.appendChild(back);
+  return { close, el: box, back };
+}
+
+export function confirmBox(msg) {
+  return new Promise((res) => {
+    const m = modal('Confirmar', h('div', {},
+      h('p', {}, msg),
+      h('div', { class: 'row end' },
+        h('button', { class: 'btn', onclick: () => { m.close(); res(false); } }, 'Cancelar'),
+        h('button', { class: 'btn primary', onclick: () => { m.close(); res(true); } }, 'Confirmar'))), { cls: 'small', onClose: () => res(false) });
+  });
+}
+
+export function busy(msg) {
+  const el = h('div', { class: 'busy' }, h('div', { class: 'spinner' }), h('span', {}, msg));
+  document.body.appendChild(el);
+  return { set: (m) => (el.querySelector('span').textContent = m), done: () => el.remove() };
+}

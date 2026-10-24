@@ -1,0 +1,846 @@
+// Ferramentas de construção e decoração (interação com o mouse)
+import * as THREE from 'three';
+import { S, edit, beginLive, live, endLive, getLevel, findObj } from './state.js';
+import { W, ndcFromEvent, planePoint, pick, sync, makeObjectRecord, setSelection } from './world.js';
+import { buildWall, buildRoof, OPENINGS } from './build.js';
+import { objectDef } from './objects.js';
+import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
+import { bus } from './bus.js';
+import { floorY, LEVEL_H, BASE, SLAB, uid, snap, wallLen, wallDir, wallNormalA, fmtM, pointSeg, clamp, rad, deg } from './util.js';
+
+export const T = {
+  current: null,
+  name: 'select',
+  opts: {
+    wallStyle: 'parede',
+    wallSpec: { t: 'liso', c: '#f4efe6' },
+    floorSpec: { t: 'assoalho', c: '#b07d4f' },
+    roomFloor: { t: 'assoalho', c: '#b07d4f' },
+    opening: 'porta',
+    roof: { style: 'hip', pitch: 30, o: 0.4, mat: { t: 'telha', c: '#b5532e' } },
+    paint: { t: 'liso', c: '#a8c5da' },
+    floorErase: false,
+    fine: false,
+    wallLenCm: 0, // 0 = livre (arrastar); >0 = parede com comprimento exato
+    wallHCm: 0, // 0 = altura padrão do estilo
+    wallTCm: 15,
+    wallDir: 0, // graus: 0 = →, 90 = ↓ (na tela), 180 = ←, 270 = ↑
+    roomWCm: 0,
+    roomDCm: 0,
+    openSize: {}, // medidas escolhidas por tipo de porta/janela: { [tipo]: { w, h, sill } } em metros
+  },
+};
+
+/** Medidas que a próxima porta/janela deste tipo vai ter (padrão do catálogo + o que o usuário digitou). */
+export function openingSize(type) {
+  const def = OPENINGS[type] || OPENINGS.porta;
+  const o = T.opts.openSize[type] || {};
+  return { w: o.w || def.w, h: o.h || def.h, sill: o.sill ?? def.sill ?? 0 };
+}
+
+const tip = () => document.getElementById('tip');
+function showTip(e, text) {
+  const t = tip();
+  if (!t) return;
+  if (!text) { t.style.display = 'none'; return; }
+  t.style.display = 'block';
+  t.textContent = text;
+  t.style.left = e.clientX + 16 + 'px';
+  t.style.top = e.clientY + 14 + 'px';
+}
+
+const gridStep = (e) => (e?.altKey ? 0.05 : T.opts.fine ? 0.5 : 1);
+function ground(e) { return planePoint(ndcFromEvent(e), floorY(S.level)); }
+
+function clearHelpers() {
+  W.helpers.children.slice().forEach((c) => {
+    c.traverse((m) => { if (m.geometry) m.geometry.dispose(); });
+    c.removeFromParent();
+  });
+}
+
+function ghostify(g, color) {
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const nm = mats.map((x) => { const c = x.clone(); c.transparent = true; c.opacity = 0.55; c.depthWrite = false; if (color) c.color.set(color); return c; });
+    m.material = nm.length === 1 ? nm[0] : nm;
+    m.castShadow = false;
+  });
+  return g;
+}
+
+// ---------- Paredes: adicionar sem sobrepor ----------
+const EPS = 1e-4;
+export function addWallsSmart(d, L, segs, props) {
+  const lev = getLevel(L);
+  const added = [];
+  for (const s of segs) {
+    let { x1, z1, x2, z2 } = s;
+    if (Math.hypot(x2 - x1, z2 - z1) < 0.05) continue;
+    const vert = Math.abs(x1 - x2) < EPS, hor = Math.abs(z1 - z2) < EPS;
+    let pieces = [[x1, z1, x2, z2]];
+    if ((vert || hor) && (props.style || 'parede') === 'parede') {
+      const a0 = vert ? Math.min(z1, z2) : Math.min(x1, x2), a1 = vert ? Math.max(z1, z2) : Math.max(x1, x2);
+      const line = vert ? x1 : z1;
+      let ivs = [[a0, a1]];
+      for (const w of lev.walls) {
+        const wv = Math.abs(w.x1 - w.x2) < EPS, wh = Math.abs(w.z1 - w.z2) < EPS;
+        if (vert && wv && Math.abs(w.x1 - line) < EPS) cut([Math.min(w.z1, w.z2), Math.max(w.z1, w.z2)]);
+        if (hor && wh && Math.abs(w.z1 - line) < EPS) cut([Math.min(w.x1, w.x2), Math.max(w.x1, w.x2)]);
+      }
+      function cut([b0, b1]) {
+        const out = [];
+        for (const [c0, c1] of ivs) {
+          if (b1 <= c0 + EPS || b0 >= c1 - EPS) { out.push([c0, c1]); continue; }
+          if (b0 > c0 + EPS) out.push([c0, b0]);
+          if (b1 < c1 - EPS) out.push([b1, c1]);
+        }
+        ivs = out;
+      }
+      pieces = ivs.filter(([c0, c1]) => c1 - c0 > 0.05).map(([c0, c1]) => (vert ? [line, c0, line, c1] : [c0, line, c1, line]));
+    }
+    for (const [a, b, c, e] of pieces) {
+      const w = { id: 'w' + uid(), x1: a, z1: b, x2: c, z2: e, h: props.h, t: props.t || 0.15, style: props.style || 'parede', a: { ...props.a }, b: { ...props.b }, openings: [] };
+      lev.walls.push(w);
+      added.push(w);
+    }
+  }
+  return added;
+}
+
+// altura visível (acima do piso) <-> valor guardado na parede
+export function wallVisibleH(w) { const h = w.h || LEVEL_H + BASE; return (w.style || 'parede') === 'guarda' ? h : h - BASE; }
+export function heightToWallH(style, v) { return style === 'guarda' ? v : v + BASE; }
+export function defaultVisibleH(styleKey) { return { parede: 3, meia: 1.1, mureta: 0.6, vidro: 3, cerca: 0.98, guarda: 1 }[styleKey] ?? 3; }
+
+export function wallProps() {
+  const st = T.opts.wallStyle;
+  const map = {
+    parede: { style: 'parede', h: LEVEL_H + BASE },
+    meia: { style: 'parede', h: BASE + 1.1 },
+    mureta: { style: 'parede', h: BASE + 0.6 },
+    vidro: { style: 'vidro', h: LEVEL_H + BASE },
+    cerca: { style: 'cerca', h: 1.1 },
+    guarda: { style: 'guarda', h: 1.0 },
+  };
+  const p = { ...(map[st] || map.parede) };
+  if (T.opts.wallHCm > 0) p.h = heightToWallH(p.style, T.opts.wallHCm / 100);
+  p.t = clamp((T.opts.wallTCm || 15) / 100, 0.03, 0.6);
+  const spec = st === 'cerca' ? { t: 'liso', c: '#ffffff' } : st === 'guarda' || st === 'vidro' ? { t: 'liso', c: '#2a2a2a' } : T.opts.wallSpec;
+  return { ...p, a: { ...spec }, b: { ...spec } };
+}
+
+// ---------- Cômodos (flood fill em grade) ----------
+export function blockedEdges(L) {
+  const set = new Set();
+  for (const w of getLevel(L).walls) {
+    if (Math.abs(w.x1 - w.x2) < EPS) {
+      const X = Math.round(w.x1), a = Math.min(w.z1, w.z2), b = Math.max(w.z1, w.z2);
+      for (let j = Math.floor(a + 0.01); j < Math.ceil(b - 0.01); j++) set.add('v' + X + ':' + j);
+    } else if (Math.abs(w.z1 - w.z2) < EPS) {
+      const Z = Math.round(w.z1), a = Math.min(w.x1, w.x2), b = Math.max(w.x1, w.x2);
+      for (let i = Math.floor(a + 0.01); i < Math.ceil(b - 0.01); i++) set.add('h' + i + ':' + Z);
+    } else {
+      // diagonal: bloqueia as células atravessadas (aproximação)
+      const n = Math.ceil(wallLen(w) * 4);
+      for (let k = 0; k <= n; k++) {
+        const x = w.x1 + ((w.x2 - w.x1) * k) / n, z = w.z1 + ((w.z2 - w.z1) * k) / n;
+        set.add('c' + Math.floor(x) + ':' + Math.floor(z));
+      }
+    }
+  }
+  return set;
+}
+
+export function roomRegion(L, i0, j0) {
+  const blk = blockedEdges(L);
+  const { w, d } = S.data.lot;
+  const minI = -w / 2 - 2, maxI = w / 2 + 1, minJ = -d / 2 - 2, maxJ = d / 2 + 1;
+  const seen = new Set([i0 + ',' + j0]);
+  const q = [[i0, j0]];
+  let outside = false;
+  while (q.length) {
+    const [i, j] = q.pop();
+    if (i <= minI || i >= maxI || j <= minJ || j >= maxJ) { outside = true; continue; }
+    const nb = [[i + 1, j, 'v' + (i + 1) + ':' + j], [i - 1, j, 'v' + i + ':' + j], [i, j + 1, 'h' + i + ':' + (j + 1)], [i, j - 1, 'h' + i + ':' + j]];
+    for (const [a, b, e] of nb) {
+      const k = a + ',' + b;
+      if (seen.has(k) || blk.has(e) || blk.has('c' + a + ':' + b)) continue;
+      seen.add(k); q.push([a, b]);
+    }
+    if (seen.size > 6000) { outside = true; break; }
+  }
+  return { tiles: seen, outside };
+}
+
+export function wallSideFacing(w, region) {
+  const res = { A: false, B: false };
+  const { dx, dz, L } = wallDir(w);
+  const { nx, nz } = wallNormalA(w);
+  const n = Math.max(1, Math.round(L / 0.5));
+  for (let k = 0; k < n; k++) {
+    const t = ((k + 0.5) / n) * L;
+    const px = w.x1 + dx * t, pz = w.z1 + dz * t;
+    for (const [s, f] of [['A', 1], ['B', -1]]) {
+      const key = Math.floor(px + nx * 0.3 * f) + ',' + Math.floor(pz + nz * 0.3 * f);
+      if (region.has(key)) res[s] = true;
+    }
+  }
+  return res;
+}
+
+// ---------- Ferramentas ----------
+const tools = {};
+
+tools.select = {
+  hint: 'Clique para selecionar · arraste para mover · R gira · Del apaga · Ctrl+D duplica',
+  down(e) {
+    const ndc = ndcFromEvent(e);
+    const h = pick(ndc, ['object', 'opening', 'wall', 'roof'], { level: undefined });
+    this.downPt = { x: e.clientX, y: e.clientY };
+    this.drag = null;
+    if (!h) { setSelection(null); bus.emit('select', null); return; }
+    const ud = h.ud;
+    let sel;
+    if (ud.kind === 'object') {
+      const o = findObj(ud.id);
+      if (o && o.level !== S.level && !W.viewAll) { /* objeto de outro andar */ }
+      sel = { kind: 'object', id: ud.id };
+      const gp = ground(e);
+      if (o && gp) this.drag = { kind: 'object', id: o.id, off: { x: o.x - gp.x, z: o.z - gp.z }, moved: false };
+    } else if (ud.kind === 'opening') {
+      sel = { kind: 'opening', id: ud.id, oid: ud.oid };
+      this.drag = { kind: 'opening', wallId: ud.id, oid: ud.oid, moved: false };
+    } else if (ud.kind === 'wall') sel = { kind: 'wall', id: ud.id };
+    else if (ud.kind === 'roof') sel = { kind: 'roof', id: ud.id };
+    setSelection(sel);
+    bus.emit('select', sel);
+  },
+  move(e) {
+    if (!this.drag || !(e.buttons & 1)) {
+      const h = pick(ndcFromEvent(e), ['object', 'opening', 'wall', 'roof']);
+      W.canvas.style.cursor = h ? (h.ud.kind === 'object' ? 'grab' : 'pointer') : 'default';
+      return;
+    }
+    if (!this.drag.moved && Math.hypot(e.clientX - this.downPt.x, e.clientY - this.downPt.y) < 5) return;
+    if (!this.drag.moved) { this.drag.moved = true; beginLive(); }
+    W.canvas.style.cursor = 'grabbing';
+    if (this.drag.kind === 'object') {
+      const o = findObj(this.drag.id);
+      const pos = placementFor(e, o, this.drag.off);
+      if (pos) live((d) => { const oo = d.objects.find((x) => x.id === o.id); Object.assign(oo, pos); }, 'objects');
+      sync();
+    } else if (this.drag.kind === 'opening') {
+      const rec = W.walls.get(this.drag.wallId);
+      if (!rec) return;
+      const p = ground(e);
+      if (!p) return;
+      const w = rec.wall;
+      const ps = pointSeg(p.x, p.z, w.x1, w.z1, w.x2, w.z2);
+      live((d) => {
+        const ww = d.levels[rec.level].walls.find((x) => x.id === w.id);
+        const op = ww.openings.find((x) => x.id === this.drag.oid);
+        const len = wallLen(ww);
+        let t = snap(ps.t * len, 0.05);
+        t = clamp(t, op.w / 2 + 0.05, len - op.w / 2 - 0.05);
+        if (!ww.openings.some((x) => x !== op && Math.abs(x.t - t) < (x.w + op.w) / 2 + 0.05)) op.t = t;
+      });
+      sync();
+    }
+  },
+  up() {
+    if (this.drag?.moved) { endLive(); bus.emit('select', W.selection); }
+    this.drag = null;
+  },
+};
+
+// Calcula posição (x,z,y,rot) de um objeto sob o cursor: parede, teto, empilhado sobre outro, ou chão
+export function placementFor(e, o, off = { x: 0, z: 0 }) {
+  const def = objectDef(o);
+  if (!def) return null;
+  const s = o.s || [1, 1, 1];
+  const L = S.level;
+  const ndc = ndcFromEvent(e);
+  if (def.wall) {
+    const h = pick(ndc, ['wall'], { level: L });
+    if (h) {
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+      n.y = 0; n.normalize();
+      const rec = W.walls.get(h.ud.id);
+      const w = rec.wall;
+      // ponto na face da parede
+      const ps = pointSeg(h.point.x, h.point.z, w.x1, w.z1, w.x2, w.z2);
+      const t = (w.t || 0.15) / 2;
+      const stepT = e.altKey ? 0.01 : 0.1;
+      const len = ps.len, tt = snap(ps.t * len, stepT) / len;
+      const cx = w.x1 + (w.x2 - w.x1) * tt, cz = w.z1 + (w.z2 - w.z1) * tt;
+      const dd = (def.d * s[2]) / 2 + t + 0.005;
+      return { x: cx + n.x * dd, z: cz + n.z * dd, rot: Math.atan2(n.x, n.z), y: o.y ?? def.elev ?? 1.2, level: L };
+    }
+  }
+  const p = ground(e);
+  if (!p) return null;
+  if (def.span) return { ...fitSpan(p.x + off.x, p.z + off.z, o.rot || 0, L), y: 0, level: L };
+  const st = e.altKey ? 0.01 : 0.25;
+  let x = snap(p.x + off.x, st), z = snap(p.z + off.z, st);
+  let y = 0;
+  if (def.ceiling) y = LEVEL_H - SLAB - def.h * s[1];
+  else if (def.wall) y = o.y ?? def.elev ?? 1.2;
+  else if (!def.rug && !def.stairs) {
+    const h = pick(ndc, ['object'], { level: L, exclude: o.id });
+    if (h && h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.7) {
+      const top = h.point.y - floorY(L);
+      if (top > 0.03 && top < LEVEL_H - 0.3) { y = top; x = snap(h.point.x, st / 5); z = snap(h.point.z, st / 5); }
+    }
+  }
+  return { x, z, y, level: L };
+}
+
+// Rede de deitar: procura duas paredes, uma de cada lado, na direção do comprimento (rot) e estica entre elas.
+// Se não achar, tenta girada 90°. Sem paredes: fica no suporte de madeira (free).
+export function fitSpan(x, z, rot, level, tryOther = true) {
+  const walls = (S.data.levels[level]?.walls || []).filter((w) => (w.style || 'parede') !== 'cerca');
+  const attempt = (r) => {
+    const dx = Math.cos(r), dz = -Math.sin(r); // eixo X local do objeto no mundo
+    const hit = (sx, sz) => {
+      let best = Infinity;
+      for (const w of walls) {
+        const ex = w.x2 - w.x1, ez = w.z2 - w.z1;
+        const den = sx * ez - sz * ex;
+        if (Math.abs(den) < 1e-6) continue;
+        const qx = w.x1 - x, qz = w.z1 - z;
+        const t = (qx * ez - qz * ex) / den; // distância no raio até o eixo da parede
+        const u = (qx * sz - qz * sx) / den; // posição ao longo da parede (0..1)
+        if (t <= 0.05 || u < -0.02 || u > 1.02) continue;
+        const len = Math.hypot(ex, ez);
+        const cos = Math.abs(den) / len; // seno do ângulo entre raio e parede
+        const face = t - (w.t || 0.15) / 2 / Math.max(cos, 0.2);
+        if (face > 0.05 && face < best) best = face;
+      }
+      return best;
+    };
+    const a = hit(dx, dz), b = hit(-dx, -dz);
+    if (!isFinite(a) || !isFinite(b)) return null;
+    const len = a + b;
+    if (len < 1.6 || len > 6) return null;
+    const mid = (a - b) / 2;
+    return { x: x + dx * mid, z: z + dz * mid, rot: r, len: Math.round(len * 1000) / 1000, free: false };
+  };
+  return attempt(rot) || (tryOther && attempt(rot + Math.PI / 2)) || { x: snap(x, 0.05), z: snap(z, 0.05), rot, len: 3.0, free: true };
+}
+
+tools.place = {
+  hint: 'Clique para colocar · Shift mantém colocando · R gira · Esc cancela',
+  start(opts) {
+    clearHelpers();
+    const def = objectDef(opts.type);
+    this.obj = { id: '__ghost', type: opts.type, level: S.level, x: 0, z: 0, y: def?.elev || 0, rot: opts.rot || 0, colors: opts.colors ? { ...opts.colors } : undefined, s: opts.s };
+    this.rebuild();
+  },
+  rebuild() {
+    clearHelpers();
+    const rec = makeObjectRecord(this.obj, true);
+    if (!rec) return;
+    this.ghost = rec.group;
+    W.helpers.add(this.ghost);
+    this.ghost.visible = false;
+  },
+  move(e) {
+    const pos = placementFor(e, this.obj);
+    if (!pos || !this.ghost) return;
+    const reshape = pos.len !== undefined && (pos.len !== this.obj.len || pos.free !== this.obj.free);
+    Object.assign(this.obj, pos);
+    if (reshape) this.rebuild();
+    if (objectDef(this.obj)?.span) showTip(e, this.obj.free ? 'Sem duas paredes por perto: rede com suporte · R gira' : `Entre paredes: ${(this.obj.len * 100).toFixed(0)} cm`);
+    this.ghost.visible = true;
+    this.ghost.position.set(pos.x, floorY(S.level) + pos.y, pos.z);
+    this.ghost.rotation.y = this.obj.rot;
+    W.canvas.style.cursor = 'copy';
+  },
+  down(e) {
+    if (!this.ghost?.visible) return;
+    const o = { ...this.obj, id: 'o' + uid(), level: S.level };
+    if (!o.colors) delete o.colors;
+    if (!o.s) delete o.s;
+    edit((d) => d.objects.push(o));
+    if (!e.shiftKey) {
+      setTool('select');
+      setSelection({ kind: 'object', id: o.id });
+      bus.emit('select', W.selection);
+    }
+  },
+  key(e) {
+    if (e.key.toLowerCase() === 'r') {
+      this.obj.rot = (this.obj.rot || 0) + (e.shiftKey ? Math.PI / 12 : Math.PI / 2);
+      if (objectDef(this.obj)?.span) {
+        Object.assign(this.obj, fitSpan(this.obj.x, this.obj.z, this.obj.rot, S.level, false));
+        this.rebuild();
+        if (this.ghost) { this.ghost.visible = true; this.ghost.position.set(this.obj.x, floorY(S.level), this.obj.z); }
+      }
+      if (this.ghost) this.ghost.rotation.y = this.obj.rot;
+      return true;
+    }
+  },
+  end() { clearHelpers(); const tp = tip(); if (tp) tp.style.display = 'none'; },
+};
+
+function previewWallMesh(x1, z1, x2, z2) {
+  const p = wallProps();
+  const w = { id: 'pv', x1, z1, x2, z2, ...p, openings: [] };
+  return ghostify(buildWall(w, S.level), null);
+}
+
+const exactLen = () => (T.opts.wallLenCm > 0 ? T.opts.wallLenCm / 100 : 0);
+const dirVec = (deg) => ({ x: Math.round(Math.cos(rad(deg)) * 1e6) / 1e6, z: Math.round(Math.sin(rad(deg)) * 1e6) / 1e6 });
+const m2 = (v) => fmtM(v);
+
+tools.wall = {
+  get hint() {
+    return exactLen()
+      ? `Parede de ${m2(exactLen())}: clique para colocar · arraste para escolher a direção · R gira 90°`
+      : 'Arraste para desenhar paredes · Alt = sem encaixe · ângulos de 45° · ou digite a medida no painel';
+  },
+  down(e) {
+    const p = ground(e);
+    if (!p) return;
+    const st = gridStep(e);
+    this.a = { x: snap(p.x, st), z: snap(p.z, st) };
+    const L = exactLen();
+    if (L) { const d = dirVec(T.opts.wallDir); this.b = { x: this.a.x + d.x * L, z: this.a.z + d.z * L }; } else this.b = { ...this.a };
+  },
+  move(e) {
+    const p = ground(e);
+    if (!p) return;
+    const st = gridStep(e);
+    const cursor = { x: snap(p.x, st), z: snap(p.z, st) };
+    this.drawCursor(cursor);
+    const L = exactLen();
+    const dragging = this.a && (e.buttons & 1);
+    if (!dragging) {
+      if (L) {
+        // prévia da parede com medida exata saindo do cursor
+        const d = dirVec(T.opts.wallDir);
+        clearHelpers();
+        W.helpers.add(previewWallMesh(cursor.x, cursor.z, cursor.x + d.x * L, cursor.z + d.z * L));
+        showTip(e, `${m2(L)} · clique para colocar`);
+      } else showTip(e, null);
+      return;
+    }
+    let dx = cursor.x - this.a.x, dz = cursor.z - this.a.z;
+    const ang = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4);
+    if (L) {
+      if (Math.hypot(dx, dz) > 0.3) T.opts.wallDir = Math.round(deg(ang) + 360) % 360;
+      const d = dirVec(T.opts.wallDir);
+      dx = d.x * L; dz = d.z * L;
+    } else if (Math.abs(Math.sin(ang)) < 0.01) dz = 0;
+    else if (Math.abs(Math.cos(ang)) < 0.01) dx = 0;
+    else { const m = snap((Math.abs(dx) + Math.abs(dz)) / 2, st); dx = Math.sign(dx) * m; dz = Math.sign(dz) * m; }
+    this.b = { x: this.a.x + dx, z: this.a.z + dz };
+    clearHelpers();
+    if (Math.hypot(dx, dz) > 0.01) W.helpers.add(previewWallMesh(this.a.x, this.a.z, this.b.x, this.b.z));
+    showTip(e, m2(Math.hypot(dx, dz)));
+  },
+  drawCursor(c) {
+    if (!this.cur) {
+      this.cur = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), new THREE.MeshBasicMaterial({ color: '#7CFC00' }));
+    }
+    if (!this.cur.parent) W.scene.add(this.cur);
+    this.cur.position.set(c.x, floorY(S.level) + 0.03, c.z);
+  },
+  up(e) {
+    clearHelpers();
+    showTip(e, null);
+    if (!this.a) return;
+    const { a, b } = this;
+    this.a = null;
+    if (Math.hypot(b.x - a.x, b.z - a.z) < 0.1) return;
+    edit((d) => addWallsSmart(d, S.level, [{ x1: a.x, z1: a.z, x2: b.x, z2: b.z }], wallProps()));
+  },
+  key(e) {
+    if (e.key.toLowerCase() !== 'r' || !exactLen()) return false;
+    T.opts.wallDir = (T.opts.wallDir + (e.shiftKey ? 45 : 90)) % 360;
+    bus.emit('tool-opts');
+    return true;
+  },
+  end() { clearHelpers(); this.cur?.removeFromParent(); },
+};
+
+function rectFrom(a, b) {
+  return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };
+}
+function rectMesh(r, color, y) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.01, r.x1 - r.x0), Math.max(0.01, r.z1 - r.z0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set((r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2);
+  return m;
+}
+
+const exactRoom = () => (T.opts.roomWCm > 0 && T.opts.roomDCm > 0 ? { w: T.opts.roomWCm / 100, d: T.opts.roomDCm / 100 } : null);
+
+function roomPreview(r, e) {
+  clearHelpers();
+  W.helpers.add(rectMesh(r, '#7CFC00', floorY(S.level) + 0.03));
+  for (const [x1, z1, x2, z2] of [[r.x0, r.z0, r.x1, r.z0], [r.x1, r.z0, r.x1, r.z1], [r.x1, r.z1, r.x0, r.z1], [r.x0, r.z1, r.x0, r.z0]]) W.helpers.add(previewWallMesh(x1, z1, x2, z2));
+  showTip(e, `${fmtM(r.x1 - r.x0)} × ${fmtM(r.z1 - r.z0)} = ${((r.x1 - r.x0) * (r.z1 - r.z0)).toFixed(2).replace('.', ',')} m²`);
+}
+
+function buildRoom(r) {
+  edit((d) => {
+    addWallsSmart(d, S.level, [
+      { x1: r.x0, z1: r.z0, x2: r.x1, z2: r.z0 }, { x1: r.x1, z1: r.z0, x2: r.x1, z2: r.z1 },
+      { x1: r.x1, z1: r.z1, x2: r.x0, z2: r.z1 }, { x1: r.x0, z1: r.z1, x2: r.x0, z2: r.z0 },
+    ], wallProps());
+    floorAddRect(getLevel(S.level), r.x0, r.z0, r.x1, r.z1, T.opts.roomFloor);
+  });
+}
+
+tools.room = {
+  get hint() {
+    const x = exactRoom();
+    return x ? `Cômodo ${fmtM(x.w)} × ${fmtM(x.d)}: clique para colocar (canto superior esquerdo no cursor) · R gira` : 'Arraste para criar um cômodo com paredes e piso · ou digite as medidas no painel';
+  },
+  exactRect(e) {
+    const x = exactRoom(); const p = ground(e);
+    if (!x || !p) return null;
+    const st = gridStep(e);
+    const c = { x: snap(p.x, st), z: snap(p.z, st) };
+    return { x0: c.x, z0: c.z, x1: c.x + x.w, z1: c.z + x.d };
+  },
+  down(e) {
+    if (exactRoom()) { this.exact = this.exactRect(e); return; }
+    const p = ground(e); if (!p) return; const st = gridStep(e); this.a = { x: snap(p.x, st), z: snap(p.z, st) };
+  },
+  move(e) {
+    if (exactRoom()) { const r = this.exactRect(e); if (r) roomPreview(r, e); return; }
+    if (!this.a || !(e.buttons & 1)) return;
+    const p = ground(e); if (!p) return;
+    const st = gridStep(e);
+    this.b = { x: snap(p.x, st), z: snap(p.z, st) };
+    const r = rectFrom(this.a, this.b);
+    clearHelpers();
+    if (r.x1 - r.x0 < 0.5 || r.z1 - r.z0 < 0.5) return;
+    roomPreview(r, e);
+  },
+  up(e) {
+    clearHelpers(); showTip(e, null);
+    if (this.exact) { const r = this.exact; this.exact = null; buildRoom(r); return; }
+    if (!this.a || !this.b) { this.a = null; return; }
+    const r = rectFrom(this.a, this.b);
+    this.a = this.b = null;
+    if (r.x1 - r.x0 < 0.5 || r.z1 - r.z0 < 0.5) return;
+    buildRoom(r);
+  },
+  key(e) {
+    if (e.key.toLowerCase() !== 'r' || !exactRoom()) return false;
+    [T.opts.roomWCm, T.opts.roomDCm] = [T.opts.roomDCm, T.opts.roomWCm];
+    bus.emit('tool-opts');
+    return true;
+  },
+  end() { clearHelpers(); },
+};
+
+tools.floor = {
+  hint: 'Arraste para aplicar piso · Shift+clique preenche o cômodo inteiro',
+  down(e) {
+    const p = ground(e); if (!p) return;
+    this.a = { x: Math.floor(p.x), z: Math.floor(p.z) };
+    this.b = { ...this.a };
+    this.shift = e.shiftKey;
+    this.drawPrev();
+  },
+  move(e) {
+    const p = ground(e); if (!p) return;
+    if (!this.a || !(e.buttons & 1)) {
+      clearHelpers();
+      W.helpers.add(rectMesh({ x0: Math.floor(p.x), x1: Math.floor(p.x) + 1, z0: Math.floor(p.z), z1: Math.floor(p.z) + 1 }, T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03));
+      return;
+    }
+    this.b = { x: Math.floor(p.x), z: Math.floor(p.z) };
+    this.drawPrev();
+    const r = this.rect();
+    showTip(e, `${r.x1 - r.x0} × ${r.z1 - r.z0} m`);
+  },
+  rect() { const r = rectFrom(this.a, this.b); return { x0: r.x0, x1: r.x1 + 1, z0: r.z0, z1: r.z1 + 1 }; },
+  drawPrev() { clearHelpers(); W.helpers.add(rectMesh(this.rect(), T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03)); },
+  up(e) {
+    clearHelpers(); showTip(e, null);
+    if (!this.a) return;
+    const r = this.rect();
+    const single = r.x1 - r.x0 === 1 && r.z1 - r.z0 === 1;
+    this.a = null;
+    edit((d) => {
+      const lev = getLevel(S.level);
+      let tiles = [];
+      if (single && this.shift) {
+        const reg = roomRegion(S.level, r.x0, r.z0);
+        tiles = [...reg.tiles].filter((k) => reg.outside ? lev.floors[k] : true);
+      } else for (let i = r.x0; i < r.x1; i++) for (let j = r.z0; j < r.z1; j++) tiles.push(i + ',' + j);
+      for (const k of tiles) {
+        if (T.opts.floorErase) delete lev.floors[k];
+        else lev.floors[k] = { ...T.opts.floorSpec };
+      }
+    });
+  },
+  end() { clearHelpers(); },
+};
+
+tools.opening = {
+  hint: 'Passe sobre uma parede e clique para colocar · Alt = posição livre',
+  move(e) {
+    const def = OPENINGS[T.opts.opening];
+    const size = openingSize(T.opts.opening);
+    let h = pick(ndcFromEvent(e), ['wall', 'opening'], { level: S.level });
+    if (!h) {
+      // perto da base de uma parede (paredes rebaixadas): gruda na parede mais próxima
+      const g = ground(e);
+      if (g) {
+        let best = null;
+        for (const w of S.data.levels[S.level]?.walls || []) {
+          const ps = pointSeg(g.x, g.z, w.x1, w.z1, w.x2, w.z2);
+          if (ps.d < 0.6 && (!best || ps.d < best.d)) best = { d: ps.d, w };
+        }
+        if (best) h = { ud: { kind: 'wall', id: best.w.id }, point: g };
+      }
+    }
+    let pv = null;
+    if (h && W.walls.get(h.ud.id)) {
+      const rec = W.walls.get(h.ud.id);
+      const w = rec.wall;
+      if ((w.style || 'parede') === 'parede') {
+        const len = wallLen(w);
+        const ps = pointSeg(h.point.x, h.point.z, w.x1, w.z1, w.x2, w.z2);
+        const st = e.altKey ? 0.05 : 0.25;
+        let t = snap(ps.t * len, st);
+        const ow = Math.min(size.w, len - 0.1);
+        t = clamp(t, ow / 2 + 0.05, len - ow / 2 - 0.05);
+        // vão livre pode ir até o teto; portas e janelas deixam 10 cm de verga
+        const maxH = (w.h || LEVEL_H + BASE) - BASE - (def.empty ? 0 : 0.1);
+        const sill = Math.min(size.sill, Math.max(0, maxH - 0.3));
+        const oh = Math.min(size.h, maxH - sill);
+        const ok = oh > 0.3 && !(w.openings || []).some((x) => x.id !== '__pv' && Math.abs(x.t - t) < (x.w + ow) / 2 + 0.03);
+        if (ok) pv = { wallId: w.id, op: { id: '__pv', type: T.opts.opening, t, w: ow, h: oh, sill, colors: { ...def.colors } } };
+        if (ok) showTip(e, `${Math.round(ow * 100)} × ${Math.round(oh * 100)} cm` + (def.kind === 'window' ? ` · peitoril ${Math.round(sill * 100)} cm` : ''));
+      }
+    }
+    if (!pv) showTip(e, null);
+    const k = JSON.stringify(pv);
+    if (k !== this.k) { this.k = k; W.preview = pv; sync(); }
+    W.canvas.style.cursor = pv ? 'copy' : 'not-allowed';
+  },
+  down() {
+    const pv = W.preview;
+    if (!pv) return;
+    W.preview = null;
+    this.k = null;
+    edit((d) => {
+      for (const lev of d.levels) {
+        const w = lev.walls.find((x) => x.id === pv.wallId);
+        if (w) { (w.openings ||= []).push({ ...pv.op, id: 'op' + uid() }); break; }
+      }
+    });
+  },
+  end() { const tp = tip(); if (tp) tp.style.display = 'none'; if (W.preview) { W.preview = null; this.k = null; sync(); } },
+};
+
+tools.roof = {
+  hint: 'Arraste sobre a casa para criar um telhado (fica no topo das paredes deste andar)',
+  down(e) { const p = ground(e); if (!p) return; this.a = { x: snap(p.x, 0.5), z: snap(p.z, 0.5) }; },
+  move(e) {
+    if (!this.a || !(e.buttons & 1)) return;
+    const p = ground(e); if (!p) return;
+    this.b = { x: snap(p.x, 0.5), z: snap(p.z, 0.5) };
+    clearHelpers();
+    const r = rectFrom(this.a, this.b);
+    if (r.x1 - r.x0 < 1 || r.z1 - r.z0 < 1) return;
+    W.helpers.add(buildRoof({ id: 'pv', level: S.level, x1: r.x0, z1: r.z0, x2: r.x1, z2: r.z1, ...JSON.parse(JSON.stringify(T.opts.roof)) }, true));
+    W.helpers.add(rectMesh(r, '#7CFC00', floorY(S.level) + 0.03));
+    showTip(e, `${fmtM(r.x1 - r.x0)} × ${fmtM(r.z1 - r.z0)}`);
+  },
+  up(e) {
+    clearHelpers(); showTip(e, null);
+    if (!this.a || !this.b) { this.a = null; return; }
+    const r = rectFrom(this.a, this.b);
+    this.a = this.b = null;
+    if (r.x1 - r.x0 < 1 || r.z1 - r.z0 < 1) return;
+    if (W.roofMode === 'auto') W.roofMode = 'on';
+    edit((d) => d.roofs.push({ id: 'r' + uid(), level: S.level, x1: r.x0, z1: r.z0, x2: r.x1, z2: r.z1, ...JSON.parse(JSON.stringify(T.opts.roof)) }));
+  },
+};
+
+export function autoRoof() {
+  // telhado vai sempre no andar mais alto que tem paredes
+  let L = S.data.levels.length - 1;
+  while (L >= 0 && !(S.data.levels[L]?.walls.some((w) => (w.style || 'parede') === 'parede'))) L--;
+  if (L < 0) return false;
+  const ws = S.data.levels[L].walls.filter((w) => (w.style || 'parede') === 'parede' && (w.h || 3) > 2);
+  if (!ws.length) return false;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const w of ws) { x0 = Math.min(x0, w.x1, w.x2); x1 = Math.max(x1, w.x1, w.x2); z0 = Math.min(z0, w.z1, w.z2); z1 = Math.max(z1, w.z1, w.z2); }
+  edit((d) => {
+    const over = (r) => Math.min(r.x1, r.x2) < x1 && Math.max(r.x1, r.x2) > x0 && Math.min(r.z1, r.z2) < z1 && Math.max(r.z1, r.z2) > z0;
+    d.roofs = d.roofs.filter((r) => !over(r));
+    d.roofs.push({ id: 'r' + uid(), level: L, x1: x0, z1: z0, x2: x1, z2: z1, ...JSON.parse(JSON.stringify(T.opts.roof)) });
+  });
+  return true;
+}
+
+tools.erase = {
+  hint: 'Clique para demolir · arraste para apagar uma área (paredes, pisos e objetos)',
+  down(e) {
+    const p = ground(e);
+    this.a = p ? { x: p.x, z: p.z } : null;
+    this.downPt = { x: e.clientX, y: e.clientY };
+    this.area = false;
+  },
+  move(e) {
+    if (!this.a || !(e.buttons & 1)) {
+      const h = pick(ndcFromEvent(e), ['object', 'opening', 'wall', 'roof'], { level: S.level });
+      W.canvas.style.cursor = h ? 'crosshair' : 'default';
+      if (h) { const sel = h.ud.kind === 'opening' ? { kind: 'opening', id: h.ud.id, oid: h.ud.oid } : { kind: h.ud.kind, id: h.ud.id }; if (JSON.stringify(sel) !== JSON.stringify(W.selection)) setSelection(sel); }
+      else if (W.selection) setSelection(null);
+      return;
+    }
+    if (Math.hypot(e.clientX - this.downPt.x, e.clientY - this.downPt.y) < 6) return;
+    this.area = true;
+    const p = ground(e); if (!p) return;
+    this.b = { x: p.x, z: p.z };
+    clearHelpers();
+    W.helpers.add(rectMesh(this.rect(), '#ff3b3b', floorY(S.level) + 0.04));
+  },
+  rect() { const r = rectFrom(this.a, this.b); return { x0: Math.floor(r.x0), x1: Math.ceil(r.x1), z0: Math.floor(r.z0), z1: Math.ceil(r.z1) }; },
+  up(e) {
+    clearHelpers();
+    if (!this.a) return;
+    if (this.area && this.b) {
+      const r = this.rect();
+      const inside = (x, z) => x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6 && z >= r.z0 - 1e-6 && z <= r.z1 + 1e-6;
+      edit((d) => {
+        const lev = getLevel(S.level);
+        lev.walls = lev.walls.filter((w) => !(inside(w.x1, w.z1) && inside(w.x2, w.z2)));
+        for (const k of Object.keys(lev.floors)) { const [i, j] = k.split(',').map(Number); if (i >= r.x0 && i < r.x1 && j >= r.z0 && j < r.z1) delete lev.floors[k]; }
+        d.objects = d.objects.filter((o) => !(o.level === S.level && inside(o.x, o.z)));
+      });
+    } else {
+      const h = pick(ndcFromEvent(e), ['object', 'opening', 'wall', 'roof'], { level: S.level });
+      if (h) deleteThing(h.ud.kind === 'opening' ? { kind: 'opening', id: h.ud.id, oid: h.ud.oid } : { kind: h.ud.kind, id: h.ud.id });
+    }
+    this.a = this.b = null;
+    setSelection(null);
+  },
+  end() { clearHelpers(); setSelection(null); },
+};
+
+export function deleteThing(sel) {
+  if (!sel) return;
+  edit((d) => {
+    if (sel.kind === 'object') d.objects = d.objects.filter((o) => o.id !== sel.id);
+    if (sel.kind === 'roof') d.roofs = d.roofs.filter((o) => o.id !== sel.id);
+    for (const lev of d.levels) {
+      if (sel.kind === 'wall') lev.walls = lev.walls.filter((w) => w.id !== sel.id);
+      if (sel.kind === 'opening') { const w = lev.walls.find((x) => x.id === sel.id); if (w) w.openings = w.openings.filter((o) => o.id !== sel.oid); }
+    }
+  });
+  if (W.selection && W.selection.id === sel.id) { setSelection(null); bus.emit('select', null); }
+}
+
+tools.paint = {
+  hint: 'Clique para pintar parede/piso/objeto · Shift = cômodo inteiro · Alt = conta-gotas',
+  down(e) {
+    const h = pick(ndcFromEvent(e), ['wall', 'floor', 'object', 'roof', 'opening'], { level: S.level });
+    if (!h) return;
+    const spec = T.opts.paint;
+    const ud = h.ud;
+    if (ud.kind === 'wall') {
+      const rec = W.walls.get(ud.id);
+      const w = rec.wall;
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+      const nA = wallNormalA(w);
+      const side = n.x * nA.nx + n.z * nA.nz >= 0 ? 'a' : 'b';
+      if (e.altKey) { bus.emit('eyedrop', { ...w[side] }); return; }
+      edit((d) => {
+        const lev = d.levels[rec.level];
+        if (e.shiftKey) {
+          const { nx, nz } = nA;
+          const f = side === 'a' ? 1 : -1;
+          const { dx, dz, L } = wallDir(w);
+          const px = w.x1 + dx * L / 2 + nx * 0.3 * f, pz = w.z1 + dz * L / 2 + nz * 0.3 * f;
+          const reg = roomRegion(rec.level, Math.floor(px), Math.floor(pz));
+          for (const ww of lev.walls) {
+            if ((ww.style || 'parede') !== 'parede') continue;
+            const s = wallSideFacing(ww, reg.tiles);
+            if (s.A) ww.a = { ...spec };
+            if (s.B) ww.b = { ...spec };
+          }
+        } else {
+          const ww = lev.walls.find((x) => x.id === w.id);
+          ww[side] = { ...spec };
+        }
+      });
+    } else if (ud.kind === 'floor') {
+      const i = Math.floor(h.point.x + 1e-4), j = Math.floor(h.point.z + 1e-4);
+      const L = ud.level;
+      if (e.altKey) { const f = floorSpecAt(S.data.levels[L], h.point.x, h.point.z); if (f) bus.emit('eyedrop', f); return; }
+      edit((d) => {
+        const lev = d.levels[L];
+        if (e.shiftKey) {
+          const reg = roomRegion(L, i, j);
+          for (const k of reg.tiles) floorRepaint(lev, k, spec);
+        } else floorPaintAt(lev, h.point.x, h.point.z, spec);
+      });
+    } else if (ud.kind === 'object') {
+      edit((d) => { const o = d.objects.find((x) => x.id === ud.id); o.colors = { ...(o.colors || {}), a: spec.c }; });
+    } else if (ud.kind === 'roof') {
+      edit((d) => { const r = d.roofs.find((x) => x.id === ud.id); const isRoofTex = ['telha', 'ardosia', 'metal'].includes(spec.t); r.mat = isRoofTex ? { ...spec } : { ...r.mat, c: spec.c }; });
+    } else if (ud.kind === 'opening') {
+      edit((d) => { for (const lev of d.levels) { const w = lev.walls.find((x) => x.id === ud.id); const o = w?.openings.find((x) => x.id === ud.oid); if (o) o.colors = { ...o.colors, b: spec.c }; } });
+    }
+  },
+  move(e) {
+    const h = pick(ndcFromEvent(e), ['wall', 'floor', 'object', 'roof', 'opening'], { level: S.level });
+    W.canvas.style.cursor = h ? 'cell' : 'default';
+  },
+};
+
+// ---------- Gerenciador ----------
+export function setTool(name, opts) {
+  const prev = tools[T.name];
+  if (prev?.end) prev.end();
+  T.name = name;
+  T.current = tools[name];
+  if (typeof T.current?.start === 'function') T.current.start(opts || {});
+  W.canvas.style.cursor = 'default';
+  bus.emit('tool', name, opts);
+  refreshHint();
+}
+
+export function refreshHint() {
+  const hint = document.getElementById('hint');
+  if (hint) hint.textContent = T.current?.hint || '';
+}
+bus.on('tool-opts', refreshHint);
+
+export function initTools() {
+  const cv = W.canvas;
+  let downOnCanvas = false;
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || W.walking) return;
+    downOnCanvas = true;
+    cv.setPointerCapture(e.pointerId);
+    T.current?.down?.(e);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (W.walking) return;
+    T.current?.move?.(e);
+  });
+  cv.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 || !downOnCanvas) return;
+    downOnCanvas = false;
+    T.current?.up?.(e);
+  });
+  cv.addEventListener('pointerleave', () => { const t = tip(); if (t) t.style.display = 'none'; });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  setTool('select');
+}
+
+export function toolKey(e) { return T.current?.key?.(e); }

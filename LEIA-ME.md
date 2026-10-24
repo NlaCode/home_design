@@ -1,0 +1,60 @@
+# CasaSim 🏡
+
+Monte sua casa como no The Sims: cômodos, portas, janelas, vários andares, telhados, móveis, pintura — e **transforme fotos em objetos 3D**.
+
+## Como abrir
+
+Dê dois cliques em **`CasaSim.html`**. Ele abre no navegador (Chrome ou Edge recomendados) e funciona offline.
+Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ → *Salvar arquivo* (`.casa.json`).
+
+## O básico
+
+| Modo | O que faz |
+|---|---|
+| 🔨 **Construir** | Cômodo (arraste um retângulo), Parede, Piso, Portas, Janelas, Escadas, Telhado, Marreta |
+| 🛋️ **Mobiliar** | ~70 móveis em 9 categorias. Clique para escolher, clique na casa para colocar |
+| 🎨 **Pintar** | Tintas e texturas (tijolo, azulejo, madeira, mármore…). **Shift** pinta o cômodo inteiro, **Alt** copia a cor |
+| 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
+| 🚶 **Passear** | Ande pela casa em primeira pessoa (W A S D + mouse) |
+
+- **Medidas exatas:** nas ferramentas Parede e Cômodo, preencha *Comprimento* (ou *Largura × Profundidade*), *Altura* e *Espessura* em cm e clique no terreno. R gira a direção. Deixe em branco para desenhar arrastando.
+- **Editar medidas depois:** clique numa parede, porta, janela ou móvel. O painel mostra as medidas em cm (comprimento, altura, espessura, largura, profundidade, peitoril, altura do chão, rotação) para digitar.
+- **Portas, vãos e janelas sob medida:** escolha o tipo e preencha *Largura*, *Altura* (e *Peitoril*, nas janelas) antes de clicar na parede. O vão livre pode ir até o teto.
+- **Tomadas e interruptores:** *Mobiliar → Elétrica*. Clique numa parede; a altura do chão já vem certa (30 cm, 110 cm ou 220 cm) e pode ser mudada no painel.
+- **Cortinas:** *Mobiliar → Decoração* (blackout, voil, dupla e persiana rolô). Marque *Fechada* no painel para fechar.
+- **Rede de deitar:** *Mobiliar → Sala*. Coloque entre duas paredes e ela se estica sozinha até os ganchos; R troca para as outras duas paredes. Sem paredes perto, ela aparece num suporte.
+- **Cor por código HEX:** em qualquer escolha de cor, digite o código (ex.: `#A8C5DA`) e Enter. As últimas cores usadas ficam em *Recentes*.
+- **Andares:** ▲ ▼ no topo (ou Page Up / Page Down). Coloque uma escada no andar de baixo e o piso de cima abre sozinho.
+- **Paredes:** ▮ altas · ◧ recortadas (automático, igual ao The Sims) · ▁ baixas.
+- **Câmera:** use o controle no canto inferior direito: ⟲ ⟳ giram 45° (segure para girar sem parar), ▲ ▼ inclinam, + − aproximam, ⌖ centraliza na casa. Arraste a bússola para girar e inclinar ao mesmo tempo (dois cliques voltam ao ângulo inicial).
+  - Sem botão direito (touchpad): segure **Espaço** e arraste com o botão esquerdo, ou deslize dois dedos para os lados.
+  - Teclado: **Q / E** giram, **Shift + setas** giram e inclinam, W A S D / setas andam, Z / X aproximam e afastam.
+  - Mouse: botão direito gira, roda dá zoom, botão do meio move.
+- **Planta 2D:** botão 📐 mostra a vista de cima com as medidas.
+- **Atalhos:** Ctrl+Z / Ctrl+Y desfazer/refazer · Del apaga · R gira · Ctrl+D duplica · H ajuda.
+
+## Foto → objeto
+
+1. Clique em **Criar com Foto** (ou arraste uma imagem para a janela).
+2. O fundo é removido automaticamente (há também a opção *Remover com IA*, que baixa um modelo uma vez, ~40 MB).
+3. Escolha o tipo: **Recorte 3D**, **Volume 3D**, **Móvel do catálogo** (usa a foto como tecido/acabamento), **Bloco com foto**, **Quadro/Painel**, **Tapete**, **Textura** (para paredes e pisos) ou **Modelar com IA**.
+4. Ajuste medidas e cores e clique em **Criar e colocar na casa**. O objeto fica salvo em *Mobiliar → Meus objetos*.
+
+### Recursos com IA (opcional)
+
+*Modelar com IA* e *Planta baixa com IA* usam o Claude. Na primeira vez o app pede uma chave da API (crie em [console.anthropic.com](https://console.anthropic.com)). A chave fica só no seu navegador e é enviada apenas para a API da Anthropic. Todo o resto funciona sem chave.
+
+## Para desenvolvedores
+
+O código-fonte fica em `src/`. Para recompilar o `CasaSim.html`:
+
+```bash
+npm install
+npm run build      # gera CasaSim.html
+npm run watch      # recompila ao salvar
+npm start          # servidor local em http://localhost:5173
+```
+
+Documentação técnica (o que é e como foi feito): [docs/](docs/README.md).
+
+Feito com [three.js](https://threejs.org), empacotado com esbuild num único arquivo HTML.
