@@ -7,11 +7,21 @@ import { buildWall, buildFloors, buildRoof } from './build.js';
 import { ITEM_MAP } from './catalog.js';
 import { buildObject, objectDef } from './objects.js';
 import { getTexture } from './textures.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+const lsGet = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* sem armazenamento */ } };
 
 export const W = {
   wallMode: 'cut',     // up | cut | down
   roofMode: 'auto',    // auto | on | off
   viewAll: false,
+  lightsOn: lsGet('casasim.lightsOn'),   // luzes da casa acesas também de dia
+  realista: lsGet('casasim.realista'),   // oclusão ambiente (sombras de contato)
   planMode: false,
   showGrid: true,
   preview: null,       // {wallId, op}
@@ -82,18 +92,26 @@ export function initWorld(container) {
 
   W.hemi = new THREE.HemisphereLight('#dfefff', '#6f7d5a', 0.9);
   scene.add(W.hemi);
-  W.sun = new THREE.DirectionalLight('#fff3df', 2.4);
+  // Reflexos suaves (PBR): ambiente de estúdio, só para iluminar/refletir; o céu continua sendo o fundo
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.5;
+  pmrem.dispose();
+  W.sun = new THREE.DirectionalLight('#fff3df', 2.2);
   W.sun.castShadow = true;
   W.sun.shadow.mapSize.set(2048, 2048);
   const sc = W.sun.shadow.camera;
   sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 160;
-  W.sun.shadow.bias = -0.0004;
-  W.sun.shadow.normalBias = 0.03;
+  W.sun.shadow.radius = 4;
+  W.sun.shadow.blurSamples = 12;
+  W.sun.shadow.bias = -0.0003;
+  W.sun.shadow.normalBias = 0.025;
   scene.add(W.sun);
   scene.add(W.sun.target);
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     const l = new THREE.PointLight('#ffd9a0', 0, 8, 1.6);
+    l.castShadow = false;
     scene.add(l);
     W.lampLights.push(l);
   }
@@ -133,6 +151,7 @@ export function initWorld(container) {
   const resize = () => {
     const w = container.clientWidth, h = container.clientHeight;
     renderer.setSize(w, h);
+    if (W.composer) { W.composer.setPixelRatio(renderer.getPixelRatio()); W.composer.setSize(w, h); }
     W.camera.aspect = w / h;
     W.camera.updateProjectionMatrix();
     const fh = 30;
@@ -155,11 +174,63 @@ export function initWorld(container) {
     if ((lightT += dt) > 0.4) { lightT = 0; updateLights(); }
     if ((cutT += dt) > 0.1) { cutT = 0; updateCutaway(); }
     if (W.selection && W.selBox.visible) refreshSelBox();
-    renderer.render(scene, activeCamera());
+    renderFrame();
     updateLabels();
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+// ---------- Visual realista (oclusão ambiente) ----------
+function ensureComposer() {
+  if (W.composer) return W.composer;
+  const r = W.renderer;
+  const size = r.getSize(new THREE.Vector2());
+  const comp = new EffectComposer(r);
+  comp.setPixelRatio(r.getPixelRatio());
+  comp.setSize(size.x, size.y);
+  const rp = new RenderPass(W.scene, W.camera);
+  const ao = new GTAOPass(W.scene, W.camera, size.x, size.y);
+  ao.output = GTAOPass.OUTPUT.Default;
+  ao.blendIntensity = 1;
+  ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+  // o passe de normais não respeita recortes por parede: esconde paredes recortadas e o céu nele
+  const ov = ao._overrideVisibility.bind(ao), rs = ao._restoreVisibility.bind(ao);
+  let hidden = [];
+  ao._overrideVisibility = () => {
+    ov();
+    hidden = [W.sky, ...[...W.walls.values()].filter((w) => w.cut).map((w) => w.group)].filter((o) => o && o.visible);
+    hidden.forEach((o) => { o.visible = false; });
+  };
+  ao._restoreVisibility = () => { hidden.forEach((o) => { o.visible = true; }); hidden = []; rs(); };
+  comp.addPass(rp); comp.addPass(ao); comp.addPass(new OutputPass());
+  W.composer = comp; W.aoPass = ao; W.renderPass = rp;
+  return comp;
+}
+
+function renderWithAO() {
+  const comp = ensureComposer();
+  const cam = activeCamera();
+  W.renderPass.camera = cam;
+  W.aoPass.camera = cam;
+  comp.render();
+}
+
+function renderFrame() {
+  if (W.realista && !(W.planMode && !W.walking)) renderWithAO();
+  else W.renderer.render(W.scene, activeCamera());
+}
+
+export function setLightsOn(on) {
+  W.lightsOn = !!on;
+  lsSet('casasim.lightsOn', W.lightsOn);
+  updateLights();
+}
+
+export function setRealista(on) {
+  W.realista = !!on;
+  lsSet('casasim.realista', W.realista);
 }
 
 export const activeCamera = () => (W.planMode && !W.walking ? W.ortho : W.camera);
@@ -211,16 +282,17 @@ export function setTime(t) {
   W.sky.material.uniforms.top.value.copy(top);
   W.sky.material.uniforms.bottom.value.copy(bot);
   W.scene.fog.color.copy(bot);
-  W.sun.intensity = lerp(0, 2.6, day) + dusk * 0.6;
+  W.sun.intensity = lerp(0, 2.4, day) + dusk * 0.6;
   W.sun.color.set(dusk > 0.4 ? '#ffc58a' : '#fff3df');
-  W.hemi.intensity = lerp(0.12, 0.95, clamp(day + dusk * 0.4, 0, 1));
+  W.hemi.intensity = lerp(0.1, 0.6, clamp(day + dusk * 0.4, 0, 1));
+  W.scene.environmentIntensity = lerp(0.12, 0.5, clamp(day + dusk * 0.4, 0, 1));
   W.hemi.color.set(W.night > 0.5 ? '#6f86c9' : '#dfefff');
   W.renderer.toneMappingExposure = lerp(1.25, 1.05, day);
   updateLights();
 }
 
 function updateLights() {
-  const nf = W.night || 0;
+  const nf = Math.max(W.night || 0, W.lightsOn ? 0.85 : 0);
   const target = W.walking ? W.camera.position : (W.planMode ? W.controlsO.target : W.controls.target);
   const cands = [];
   for (const [id, rec] of W.objs) {
@@ -648,7 +720,7 @@ function updateLabels() {
 export function screenshot() {
   W.selBox.visible = false;
   W.grid.visible = false;
-  W.renderer.render(W.scene, activeCamera());
+  if (!W.planMode || W.walking) renderWithAO(); else W.renderer.render(W.scene, activeCamera());
   const url = W.canvas.toDataURL('image/png');
   updateVisibility();
   if (W.selection) setSelection(W.selection);

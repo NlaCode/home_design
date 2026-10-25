@@ -326,3 +326,11 @@ body.cam-grabbing #stage canvas { cursor: grabbing; }
   .cam-btn { width: 30px; height: 30px; }
   .cam-row.small .cam-btn { width: 26px; height: 26px; }
 }
+
+/* ---------- faixa de materiais por peça do objeto ---------- */
+.mat-strip { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; }
+.matsw { width: 26px; height: 26px; padding: 0; border-radius: var(--r-sm, 6px); border: 1px solid var(--line); background: var(--panel-solid); cursor: pointer; overflow: hidden; display: grid; place-items: center; }
+.matsw img { width: 100%; height: 100%; object-fit: cover; display: block; mix-blend-mode: multiply; }
+.matsw:hover { border-color: var(--blue-2); }
+.matsw.on { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+.matsw-none { width: 100%; height: 100%; background: linear-gradient(135deg, transparent 46%, var(--danger) 47% 53%, transparent 54%), var(--panel-solid); }

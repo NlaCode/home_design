@@ -62,7 +62,7 @@ export function confirmBox(msg) {
       h('p', {}, msg),
       h('div', { class: 'row end' },
         h('button', { class: 'btn', onclick: () => { m.close(); res(false); } }, 'Cancelar'),
-        h('button', { class: 'btn primary', onclick: () => { m.close(); res(true); } }, 'Confirmar'))), { cls: 'small', onClose: () => res(false) });
+        h('button', { class: 'btn primary', onclick: () => { res(true); m.close(); } }, 'Confirmar'))), { cls: 'small', onClose: () => res(false) });
   });
 }
 

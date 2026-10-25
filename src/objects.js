@@ -2,6 +2,21 @@
 import * as THREE from 'three';
 import { S } from './state.js';
 import { ITEM_MAP, buildItem } from './catalog.js';
+import { TEX, getTexture } from './textures.js';
+
+// Textura predefinida aplicada a uma peça do objeto (o.mats). Clone por textura, com repetição própria
+// para objetos (as UVs vão de 0 a 1 por face, então a repetição não depende do tamanho do móvel).
+const presetCache = {};
+export function presetTexture(id) {
+  if (id in presetCache) return presetCache[id];
+  const info = TEX[id], base = info && getTexture(id);
+  if (!base) return (presetCache[id] = null);
+  const t = base.clone();
+  t.needsUpdate = true;
+  const r = Math.max(0.5, Math.min(4, 0.6 / (info.size || 1)));
+  t.repeat.set(r, r);
+  return (presetCache[id] = { map: t, rough: info.rough });
+}
 
 const texCache = {};
 export function assetTexture(id, repeat = 1) {
@@ -207,5 +222,7 @@ export function buildObject(o) {
   if (!def) return null;
   const tex = {};
   if (o.tex) for (const k in o.tex) { const t = assetTexture(o.tex[k], 2); if (t) tex[k] = t; }
-  return buildItem(def, o.colors, tex, o);
+  const presets = {};
+  if (o.mats) for (const k in o.mats) { if (tex[k]) continue; const p = presetTexture(o.mats[k]); if (p) presets[k] = p; }
+  return buildItem(def, o.colors, tex, o, presets);
 }

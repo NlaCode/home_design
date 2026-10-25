@@ -61,3 +61,13 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 
 - Pedido: usar o Mobbin como referência de boas práticas. O conector do Mobbin respondeu que exige plano pago, então a revisão seguiu padrões consolidados de apps de criação (Figma, Canva, The Sims 4, SketchUp) e as diretrizes WCAG 2.1 AA.
 - Mudanças: ícones Lucide no lugar de emojis nos controles; barra superior neutra; ferramentas agrupadas; ícones mais claros para os modos de parede; contraste do texto secundário corrigido; contorno de foco para teclado; diálogos acessíveis; respeito a "reduzir movimento"; painel de objeto reordenado (ações → medidas → cores); ícone de busca no catálogo; ajuste do celular.
+
+## 7. Visual inspirado no Planner 5D (versão 7)
+
+- Referência: renders dos concursos do Planner 5D (planner5d.com/pt/contests): luz quente, spots embutidos, piso em espinha de peixe, armários shaker, cadeiras estofadas, tapetes felpudos.
+- Orquestração: Opus 5.5 definiu a direção e revisou; três agentes Sonnet 5.5 (esforço médio) implementaram em arquivos separados (luz/texturas, móveis, materiais + casa de exemplo).
+- Luz: mapa de ambiente (`RoomEnvironment`) para reflexos, sombras mais suaves, botão **Acender luzes da casa** (`W.lightsOn`) e **Visual realista** com oclusão de ambiente (GTAO, `W.realista`; a foto sempre usa).
+- 17 texturas novas (espinha, espinhaclara, vinilico, portugues, tijolinho, terrazzo, calacatta, granito, nogueira, carvalho, freijo, linho, veludo, boucle, couro, palhinha).
+- Móveis: armários shaker com rodapé recuado, pia inox, fogão e geladeira refeitos, sofás com almofadas separadas e 25 itens novos (cozinha planejada, iluminação, sala, decoração, quarto, banheiro).
+- Material por parte do móvel (`o.mats`), como no seletor de materiais do Planner 5D.
+- Casa de exemplo redecorada; corrigido `confirmBox()`, que nunca confirmava.

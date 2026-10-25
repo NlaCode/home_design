@@ -12,7 +12,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 | Modo | O que faz |
 |---|---|
 | 🔨 **Construir** | Cômodo (arraste um retângulo), Parede, Piso, Portas, Janelas, Escadas, Telhado, Marreta |
-| 🛋️ **Mobiliar** | ~70 móveis em 9 categorias. Clique para escolher, clique na casa para colocar |
+| 🛋️ **Mobiliar** | ~140 móveis em 11 categorias. Clique para escolher, clique na casa para colocar |
 | 🎨 **Pintar** | Tintas e texturas (tijolo, azulejo, madeira, mármore…). **Shift** pinta o cômodo inteiro, **Alt** copia a cor |
 | 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
 | 🚶 **Passear** | Ande pela casa em primeira pessoa (W A S D + mouse) |
@@ -23,6 +23,8 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 - **Tomadas e interruptores:** *Mobiliar → Elétrica*. Clique numa parede; a altura do chão já vem certa (30 cm, 110 cm ou 220 cm) e pode ser mudada no painel.
 - **Cortinas:** *Mobiliar → Decoração* (blackout, voil, dupla e persiana rolô). Marque *Fechada* no painel para fechar.
 - **Rede de deitar:** *Mobiliar → Sala*. Coloque entre duas paredes e ela se estica sozinha até os ganchos; R troca para as outras duas paredes. Sem paredes perto, ela aparece num suporte.
+- **Material por parte do móvel:** selecione o móvel; embaixo de cada cor há amostras de material (madeira, mármore, granito, linho, veludo, bouclê…). *Liso* volta à cor pura.
+- **Visual estilo Planner 5D:** no topo, a lâmpada acende as luzes da casa mesmo de dia e as faíscas ligam o *Visual realista* (sombras de contato). A foto sempre usa o visual realista. *Menu → Casa de exemplo* mostra uma casa decorada.
 - **Cor por código HEX:** em qualquer escolha de cor, digite o código (ex.: `#A8C5DA`) e Enter. As últimas cores usadas ficam em *Recentes*.
 - **Andares:** ▲ ▼ no topo (ou Page Up / Page Down). Coloque uma escada no andar de baixo e o piso de cima abre sozinho.
 - **Paredes:** ▮ altas · ◧ recortadas (automático, igual ao The Sims) · ▁ baixas.

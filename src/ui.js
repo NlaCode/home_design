@@ -1,7 +1,7 @@
 // Interface: modos, barra de ferramentas, catálogo, painel de propriedades e menus
 import * as THREE from 'three';
 import { S, edit, undo, redo, replaceProject, newProject, exportProject, addAsset, findObj, findWall, findRoof, getLevel } from './state.js';
-import { W, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn } from './world.js';
+import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn } from './world.js';
 import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan } from './tools.js';
 import { CATS, ITEMS, ITEM_MAP } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
@@ -118,7 +118,9 @@ function buildTopbar() {
       h('span', { class: 'vsep', 'aria-hidden': 'true' }),
       ib('roof', 'Telhado: automático / sempre / oculto', cycleRoof, { id: 'roofbtn' }),
       ib('layers', 'Ver todos os andares', () => { W.viewAll = !W.viewAll; updateVisibility(); updateCutaway(true); refreshTop(); }, { id: 'allbtn' }),
-      ib('ruler', 'Planta 2D com medidas', () => { setPlanMode(!W.planMode); refreshTop(); }, { id: 'planbtn' })),
+      ib('ruler', 'Planta 2D com medidas', () => { setPlanMode(!W.planMode); refreshTop(); }, { id: 'planbtn' }),
+      ib('bulb', 'Acender luzes da casa', () => { setLightsOn(!W.lightsOn); refreshTop(); }, { id: 'lightsbtn' }),
+      ib('sparkles', 'Visual realista (sombras de contato)', () => { setRealista(!W.realista); refreshTop(); }, { id: 'realbtn' })),
     h('label', { class: 'group', id: 'timectl', title: 'Hora do dia' },
       h('span', { id: 'timeicon' }, icon('sun')),
       h('input', { type: 'range', min: 0, max: 24, step: 0.25, value: S.data.time ?? 13, id: 'timerange', 'aria-label': 'Hora do dia', oninput: (e) => { setTime(+e.target.value); S.data.time = +e.target.value; refreshTop(); } })),
@@ -149,7 +151,7 @@ function refreshTop() {
     rb.classList.toggle('off', W.roofMode === 'off');
     rb.title = lab; rb.setAttribute('aria-label', lab);
   }
-  for (const [id, on] of [['allbtn', W.viewAll], ['planbtn', W.planMode]]) { const b = $('#' + id); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
+  for (const [id, on] of [['allbtn', W.viewAll], ['planbtn', W.planMode], ['lightsbtn', W.lightsOn], ['realbtn', W.realista]]) { const b = $('#' + id); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   const t = S.data.time ?? 13;
   const ti = $('#timeicon');
   const tk = t < 5.5 || t > 19 ? 'moon' : t < 7.5 || t > 17.5 ? 'sunrise' : 'sun';
@@ -450,6 +452,15 @@ function colorRow(label, value, onPick) {
   return h('div', { class: 'prop-color' }, h('div', { class: 'row' }, h('span', { class: 'plabel' }, label), inp), quick, hexField(value, onPick), recentRow(onPick, value));
 }
 
+// Faixa de materiais (texturas predefinidas) de uma peça do objeto: o.mats[slot]
+const MAT_IDS = () => [...Object.keys(TEX).filter((id) => id !== 'liso' && (TEX[id].kind === 'any' || TEX[id].kind === 'fabric')), 'assoalho', 'taco', 'espinha', 'espinhaclara', 'vinilico'].filter((id, i, a) => TEX[id] && a.indexOf(id) === i);
+function matStrip(label, cur, onPick) {
+  const btn = (id, title, content) => h('button', { type: 'button', class: 'matsw' + (cur === id ? ' on' : ''), title, 'aria-label': `${label}: ${title}`, 'aria-pressed': cur === id ? 'true' : 'false', style: id ? { background: TEX[id].color } : {}, onclick: () => onPick(id) }, content);
+  return h('div', { class: 'mat-strip', role: 'group', 'aria-label': `Material · ${label}` },
+    btn(null, 'Liso', h('span', { class: 'matsw-none' })),
+    ...MAT_IDS().map((id) => btn(id, TEX[id].name, h('img', { src: texThumb(id), alt: '', draggable: 'false' }))));
+}
+
 function slider(label, val, min, max, step, fmt, onChange) {
   const span = h('span', { class: 'pval' }, fmt(val));
   const inp = h('input', { type: 'range', min, max, step, value: val, oninput: (e) => { span.textContent = fmt(+e.target.value); onChange(+e.target.value, false); }, onchange: (e) => onChange(+e.target.value, true) });
@@ -476,6 +487,13 @@ export function renderProps(sel) {
       (def.slots || []).slice(0, 3).forEach((s, i) => {
         const k = 'abc'[i];
         p.append(colorRow(s, colors[k], (c) => { upd((x) => { x.colors = { ...(x.colors || {}), [k]: c }; }); renderProps(sel); }));
+        if (!o.type.startsWith('c:')) p.append(matStrip(s, o.mats?.[k] || null, (id) => {
+          upd((x) => {
+            if (id) { x.mats = { ...(x.mats || {}), [k]: id }; x.colors = { ...(x.colors || {}), [k]: TEX[id].color }; }
+            else if (x.mats) { delete x.mats[k]; if (!Object.keys(x.mats).length) delete x.mats; }
+          });
+          renderProps(sel);
+        }));
       });
       if (!def.slots?.length) p.append(colorRow('Cor', colors.a, (c) => { upd((x) => { x.colors = { ...(x.colors || {}), a: c }; }); renderProps(sel); }));
     };

@@ -25,7 +25,8 @@ Pedido original: montar um imóvel como no The Sims, enviar fotos para virarem o
 - **Telhados** de 4 águas, 2 águas, 1 água e laje, com telhado automático.
 - **Pintura por lado da parede**, Shift pinta o cômodo inteiro, Alt copia a cor (conta-gotas), HEX digitável.
 - **Catálogo** com categorias Jantar (mesas de 4, 6 e 8 lugares, cadeiras, banco, buffet) e Elétrica (tomadas e interruptores no padrão brasileiro, ventiladores de coluna, mesa e teto, com hélice girando), cortinas blackout, voil, dupla e persiana rolô (abrem e fecham) e rede de deitar que se estica sozinha entre duas paredes.
-- **Móveis** com até 3 cores editáveis, medidas reais em cm (largura, profundidade, altura), altura do chão e rotação em graus.
+- **Visual inspirado no Planner 5D:** reflexos e sombras suaves, botões *Acender luzes da casa* e *Visual realista* (sombras de contato), pisos em espinha de peixe, azulejo português, mármore calacatta, tecidos (linho, veludo, bouclê, couro, palhinha); cozinha planejada (armários shaker, aéreo de vidro com LED, coifa, torre quente, geladeira duplex), spots, pendente anel, sofá de canto, cadeira de veludo, cama estofada e mais.
+- **Móveis** com até 3 cores e **material por parte** (madeira, mármore, tecido…), medidas reais em cm (largura, profundidade, altura), altura do chão e rotação em graus. medidas reais em cm (largura, profundidade, altura), altura do chão e rotação em graus.
 - **Foto → objeto:** remoção de fundo automática (ou com IA), recorte 3D extrudado, volume (relevo), bloco, quadro, tapete, textura, móvel do catálogo com o tecido da foto, ou modelo 3D gerado pelo Claude.
 - **Planta baixa:** imagem como decalque sob a grade, ou construção automática da casa pela IA.
 - **Câmera fácil de girar:** controle na tela (bússola arrastável, girar 45°, inclinar, zoom, centralizar), Q / E, Shift + setas, Espaço + arrastar e deslize lateral no touchpad, além do botão direito.

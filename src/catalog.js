@@ -29,9 +29,10 @@ function F(name) {
 }
 
 class K {
-  constructor(colors, textures = {}) {
+  constructor(colors, textures = {}, presets = {}) {
     this.colors = colors;
     this.textures = textures;
+    this.presets = presets; // {slot: {map, rough}} texturas predefinidas (o.mats)
     this.g = new THREE.Group();
     this.mats = {};
   }
@@ -41,6 +42,7 @@ class K {
     if (['glass', 'metal', 'chrome', 'black', 'dark', 'white', 'ceramic', 'screen', 'mirror', 'water', 'leaf', 'leaf2', 'trunk', 'soil', 'fire', 'rubber'].includes(slot)) return F(slot);
     const m = new THREE.MeshStandardMaterial({ color: this.colors[slot] || '#cccccc', roughness: 0.7, ...extra });
     if (this.textures[slot]) { m.map = this.textures[slot]; }
+    else if (this.presets[slot]) { m.map = this.presets[slot].map; m.roughness = this.presets[slot].rough ?? m.roughness; }
     m.userData.slot = slot;
     return (this.mats[key] = m);
   }
@@ -80,18 +82,25 @@ class K {
 }
 
 // ---------- construtores ----------
+// pernas finas afunilando para baixo
+function taperLegs(k, w, d, h, slot, inset = 0.08, y = 0, rTop = 0.026, rBot = 0.013) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(rTop, rBot, h, slot, sx * (w / 2 - inset), y, sz * (d / 2 - inset), 12);
+}
+
 function sofa(k, w, d, seats) {
-  const legH = 0.1;
-  k.legs(w - 0.1, d - 0.1, legH, 0.025, 'b', 0.05);
-  k.rbox(w, 0.22, d, 0.04, 'a', 0, legH, 0);
-  k.rbox(0.18, 0.62, d, 0.06, 'a', -w / 2 + 0.09, legH, 0);
-  k.rbox(0.18, 0.62, d, 0.06, 'a', w / 2 - 0.09, legH, 0);
-  k.rbox(w - 0.02, 0.55, 0.22, 0.07, 'a', 0, legH + 0.2, -d / 2 + 0.11);
-  const sw = (w - 0.36) / seats;
+  const legH = 0.12;
+  taperLegs(k, w, d, legH, 'b', 0.1);
+  k.rbox(w, 0.2, d, 0.05, 'a', 0, legH, 0); // base
+  for (const s of [-1, 1]) k.rbox(0.2, 0.52, d, 0.09, 'a', s * (w / 2 - 0.1), legH, 0); // braços
+  k.rbox(w - 0.02, 0.5, 0.2, 0.08, 'a', 0, legH + 0.2, -d / 2 + 0.1); // encosto
+  const sw = (w - 0.4) / seats;
+  const seamM = k.mat('dark', {});
   for (let i = 0; i < seats; i++) {
-    k.rbox(sw - 0.02, 0.16, d - 0.28, 0.06, 'a', -w / 2 + 0.18 + sw * (i + 0.5), legH + 0.22, 0.1);
-    k.rbox(sw - 0.06, 0.4, 0.14, 0.06, 'a', -w / 2 + 0.18 + sw * (i + 0.5), legH + 0.36, -d / 2 + 0.28).rotation.x = -0.15;
+    const cx = -w / 2 + 0.2 + sw * (i + 0.5);
+    k.rbox(sw - 0.014, 0.15, d - 0.3, 0.06, 'a', cx, legH + 0.2, 0.09); // almofada do assento
+    k.rbox(sw - 0.04, 0.4, 0.15, 0.07, 'a', cx, legH + 0.3, -d / 2 + 0.28).rotation.x = -0.17; // almofada do encosto
   }
+  for (let i = 1; i < seats; i++) k.box(0.004, 0.012, d - 0.32, seamM, -w / 2 + 0.2 + sw * i, legH + 0.2 + 0.006, 0.09); // costura
   const p1 = k.rbox(0.38, 0.38, 0.12, 0.05, 'c', -w / 2 + 0.38, legH + 0.36, -d / 2 + 0.38); p1.rotation.set(-0.3, 0.3, 0);
   const p2 = k.rbox(0.38, 0.38, 0.12, 0.05, 'c', w / 2 - 0.38, legH + 0.36, -d / 2 + 0.38); p2.rotation.set(-0.3, -0.3, 0);
 }
@@ -110,15 +119,113 @@ function bookRow(k, w, y, z, d, seed = 1) {
   }
 }
 
-function cabinet(k, w, h, d, doors, slotBody = 'a', slotHandle = 'metal', y = 0) {
-  k.box(w, h, d, slotBody, 0, y, 0);
-  const dw = w / doors;
-  const lineM = new THREE.MeshStandardMaterial({ color: '#000', transparent: true, opacity: 0.25 });
-  for (let i = 1; i < doors; i++) k.box(0.006, h - 0.04, 0.004, lineM, -w / 2 + dw * i, y + 0.02, d / 2 + 0.001);
-  for (let i = 0; i < doors; i++) {
-    const hx = -w / 2 + dw * i + (i % 2 ? 0.06 : dw - 0.06);
-    k.box(0.015, Math.min(0.18, h * 0.4), 0.02, slotHandle, hx, y + h * 0.45, d / 2 + 0.01);
+// caixa definida por limites (x0..x1, z0..z1), base em y e altura hh
+function bbox(k, x0, x1, z0, z1, y, hh, mat) { return k.box(x1 - x0, hh, z1 - z0, mat, (x0 + x1) / 2, y, (z0 + z1) / 2); }
+// cilindro deitado ao longo de X
+function xcyl(k, r, len, mat, x, y, z, seg = 12) { const m = k.cyl(r, r, len, mat, x, y - len / 2, z, seg); m.rotation.z = Math.PI / 2; return m; }
+// agrupa as peças criadas em fn() num grupo posicionado (para inclinar/girar conjuntos)
+function subGroup(k, x, y, z, fn) {
+  const before = k.g.children.length;
+  fn();
+  const made = k.g.children.slice(before);
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  made.forEach((m) => g.add(m));
+  k.g.add(g);
+  return g;
+}
+// puxador fino de barra preso à frente (zf = face da porta). Vertical por padrão.
+function barHandle(k, mat, x, yc, L, zf, t = 0.01, horizontal = false) {
+  const p = t * 1.5;
+  if (horizontal) {
+    k.box(L, t, t * 1.2, mat, x, yc - t / 2, zf + p + t * 0.6);
+    for (const s of [-1, 1]) k.box(t * 0.8, t * 0.8, p, mat, x + s * (L / 2 - t), yc - t * 0.4, zf + p / 2);
+  } else {
+    k.box(t, L, t * 1.2, mat, x, yc - L / 2, zf + p + t * 0.6);
+    for (const s of [-1, 1]) k.box(t * 0.8, t * 0.8, p, mat, x, yc + s * (L / 2 - t) - t * 0.4, zf + p / 2);
   }
+}
+// frente de porta/gaveta estilo shaker: placa recuada + moldura em relevo
+function shakerFront(k, ww, dh, cx, yd, fz, slot) {
+  k.box(ww, dh, 0.012, slot, cx, yd, fz + 0.006);
+  if (dh > 0.2 && ww > 0.2) {
+    const fw = Math.min(0.055, ww * 0.16, dh * 0.16), zc = fz + 0.012;
+    k.box(ww, fw, 0.012, slot, cx, yd + dh - fw, zc);
+    k.box(ww, fw, 0.012, slot, cx, yd, zc);
+    for (const s of [-1, 1]) k.box(fw, dh - 2 * fw, 0.012, slot, cx + s * (ww / 2 - fw / 2), yd + fw, zc);
+  }
+}
+// o.toe: altura do rodapé recuado (padrão: 9 cm se começa no chão e tem ≥ 75 cm) · o.handle: 'top' | 'mid' | 'bottom'
+// o.glass: portas de vidro com caixa aberta e prateleiras · o.shelves: nº de prateleiras (vidro) · o.hole: {x,z,w,d,depth} rebaixo para cuba
+function cabinet(k, w, h, d, doors, slotBody = 'a', slotHandle = 'metal', y = 0, o = {}) {
+  const toe = o.toe ?? (y < 0.01 && h >= 0.75 ? 0.09 : 0);
+  const hb = h - toe, y0 = y + toe, gap = 0.006, fz = d / 2 - 0.012;
+  if (toe) k.box(w - 0.04, toe, d - 0.1, 'dark', 0, y, -0.02);
+  if (o.glass) {
+    const t = 0.016, sd = d - 0.012;
+    k.box(w, hb, 0.01, slotBody, 0, y0, -d / 2 + 0.005);
+    for (const s of [-1, 1]) k.box(t, hb, sd, slotBody, s * (w / 2 - t / 2), y0, -0.006);
+    k.box(w - 2 * t, t, sd, slotBody, 0, y0, -0.006);
+    k.box(w - 2 * t, t, sd, slotBody, 0, y0 + hb - t, -0.006);
+    const n = o.shelves ?? 2;
+    for (let i = 1; i <= n; i++) k.box(w - 2 * t, 0.012, d - 0.05, 'glass', 0, y0 + (hb * i) / (n + 1), -0.016);
+  } else if (o.hole) {
+    const { x: hx, z: hz, w: hw, d: hd, depth } = o.hole;
+    k.box(w, hb - depth, d - 0.012, slotBody, 0, y0, -0.006);
+    const yt = y0 + hb - depth, z0 = -d / 2, z1 = d / 2 - 0.012;
+    bbox(k, -w / 2, hx - hw / 2, z0, z1, yt, depth, slotBody);
+    bbox(k, hx + hw / 2, w / 2, z0, z1, yt, depth, slotBody);
+    bbox(k, hx - hw / 2, hx + hw / 2, z0, hz - hd / 2, yt, depth, slotBody);
+    bbox(k, hx - hw / 2, hx + hw / 2, hz + hd / 2, z1, yt, depth, slotBody);
+  } else k.box(w, hb, d - 0.012, slotBody, 0, y0, -0.006);
+  const dw = w / doors, ww = dw - gap, dh = hb - gap, yd = y0 + gap / 2;
+  const lineM = k.mat('black');
+  const mode = o.handle || (hb > 1.4 ? 'mid' : 'top');
+  const L = Math.min(hb > 1.4 ? 0.3 : 0.2, hb * 0.4);
+  for (let i = 0; i < doors; i++) {
+    const cx = -w / 2 + dw * (i + 0.5);
+    if (i > 0 && !o.glass) k.box(gap + 0.002, dh, 0.002, lineM, cx - dw / 2, yd, fz + 0.001);
+    if (o.glass) {
+      const fw = Math.min(0.045, ww * 0.14, dh * 0.14), zc = fz + 0.006;
+      k.box(ww, dh, 0.004, 'glass', cx, yd, zc);
+      k.box(ww, fw, 0.012, slotBody, cx, yd + dh - fw, zc);
+      k.box(ww, fw, 0.012, slotBody, cx, yd, zc);
+      for (const s of [-1, 1]) k.box(fw, dh - 2 * fw, 0.012, slotBody, cx + s * (ww / 2 - fw / 2), yd + fw, zc);
+    } else shakerFront(k, ww, dh, cx, yd, fz, slotBody);
+    const hx = cx + (i % 2 ? -1 : 1) * (ww / 2 - 0.03);
+    const yc = mode === 'mid' ? y0 + hb * 0.5 : mode === 'bottom' ? y0 + 0.07 + L / 2 : y0 + hb - 0.07 - L / 2;
+    barHandle(k, slotHandle, hx, yc, L, d / 2 + 0.006);
+  }
+}
+
+// parede curva feita de blocos em volta de (cx, cz); θ=0 aponta para +Z, θ=π é o fundo. 'half' = meia abertura (rad)
+function arcWall(k, r, cx, cz, half, y, hmin, hmax, th, slot, r2 = 0.02, step = 0.2) {
+  const n = Math.max(2, Math.round((2 * half) / step));
+  for (let i = 0; i <= n; i++) {
+    const u = -1 + (2 * i) / n, a = Math.PI + u * half;
+    const hh = hmin + (hmax - hmin) * Math.pow(Math.max(0, Math.cos((u * Math.PI) / 2)), 1.4);
+    const m = k.rbox(r * ((2 * half) / n) * 1.18, hh, th, r2, slot, cx + r * Math.sin(a), y, cz + r * Math.cos(a));
+    m.rotation.y = a;
+  }
+}
+// tronco de pirâmide (base aberta) com topo deslocado em z; material com DoubleSide
+function frustum(k, wB, dB, wT, dT, h, mat, x, y, z, zT = 0) {
+  const B = [[-wB / 2, 0, -dB / 2], [wB / 2, 0, -dB / 2], [wB / 2, 0, dB / 2], [-wB / 2, 0, dB / 2]];
+  const T = [[-wT / 2, h, -dT / 2 + zT], [wT / 2, h, -dT / 2 + zT], [wT / 2, h, dT / 2 + zT], [-wT / 2, h, dT / 2 + zT]];
+  const pos = [];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; pos.push(...B[i], ...B[j], ...T[j], ...B[i], ...T[j], ...T[i]); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, typeof mat === 'string' ? k.mat(mat, { side: THREE.DoubleSide }) : mat);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  k.g.add(m);
+  return m;
+}
+// cuia/tigela aberta (cone sem tampa, dupla face)
+function openCone(k, rt, rb, h, slot, x, y, z, seg = 24, extra = {}) {
+  return k._add(new THREE.CylinderGeometry(rt, rb, h, seg, 1, true), k.mat(slot, { side: THREE.DoubleSide, ...extra }), x, y + h / 2, z);
 }
 
 function chair(k, w = 0.45, d = 0.48) {
@@ -380,7 +487,7 @@ export const ITEMS = [
   {
     id: 'sofaL', name: 'Sofá de canto (L)', cat: 'sala', w: 2.6, d: 1.7, h: 0.85, colors: { a: '#5f6b73', b: '#2a2a2a', c: '#e9c46a' }, slots: ['Estofado', 'Pés', 'Almofadas'],
     build(k) {
-      const g0 = k.g; const sub = new K(k.colors); sofa(sub, 2.6, 0.95, 3); sub.g.position.z = -1.7 / 2 + 0.475; g0.add(sub.g);
+      const g0 = k.g; const sub = new K(k.colors, k.textures, k.presets); sofa(sub, 2.6, 0.95, 3); sub.g.position.z = -1.7 / 2 + 0.475; g0.add(sub.g);
       k.rbox(0.95, 0.32, 0.8, 0.04, 'a', 2.6 / 2 - 0.475, 0, 0.45);
       k.rbox(0.9, 0.16, 0.78, 0.06, 'a', 2.6 / 2 - 0.475, 0.32, 0.45);
       k.rbox(0.18, 0.72, 0.8, 0.06, 'a', 2.6 / 2 - 0.09, 0, 0.45);
@@ -423,11 +530,17 @@ export const ITEMS = [
   },
   {
     id: 'tapete', name: 'Tapete retangular', cat: 'sala', w: 2.0, d: 1.4, h: 0.015, colors: { a: '#c9b79c', b: '#7a5c45', c: '#ffffff' }, slots: ['Centro', 'Borda'], rug: true,
-    build(k) { k.box(2, 0.01, 1.4, 'b'); k.box(1.8, 0.012, 1.2, 'a'); },
+    build(k) {
+      k.rbox(2, 0.012, 1.4, 0.005, 'b'); k.rbox(1.84, 0.014, 1.24, 0.005, 'a');
+      for (const s of [-1, 1]) { k.box(1.72, 0.0145, 0.014, 'b', 0, 0, s * 0.57); k.box(0.014, 0.0145, 1.12, 'b', s * 0.85, 0, 0); }
+    },
   },
   {
     id: 'taperedondo', name: 'Tapete redondo', cat: 'sala', w: 1.8, d: 1.8, h: 0.015, colors: { a: '#d8cbb6', b: '#5b6f63', c: '#ffffff' }, slots: ['Centro', 'Borda'], rug: true,
-    build(k) { k.cyl(0.9, 0.9, 0.01, 'b', 0, 0, 0, 40); k.cyl(0.78, 0.78, 0.012, 'a', 0, 0, 0, 40); },
+    build(k) {
+      k.cyl(0.9, 0.9, 0.01, 'b', 0, 0, 0, 40); k.torus(0.895, 0.006, 'b', 0, 0.006, 0).rotation.x = Math.PI / 2;
+      k.cyl(0.79, 0.79, 0.013, 'a', 0, 0, 0, 40); k.torus(0.74, 0.0035, 'b', 0, 0.0132, 0).rotation.x = Math.PI / 2;
+    },
   },
   {
     id: 'lareira', name: 'Lareira', cat: 'sala', w: 1.4, d: 0.5, h: 1.15, colors: { a: '#d8d2c8', b: '#2b2b2b', c: '#ffffff' }, slots: ['Revestimento', 'Interior'], light: { y: 0.4, color: '#ff8a3c', intensity: 6, dist: 6 },
@@ -446,29 +559,59 @@ export const ITEMS = [
   {
     id: 'geladeira', name: 'Geladeira', cat: 'cozinha', w: 0.75, d: 0.72, h: 1.85, colors: { a: '#e9ecef', b: '#9aa0a6', c: '#ffffff' }, slots: ['Corpo', 'Puxadores'],
     build(k) {
-      k.rbox(0.75, 1.85, 0.7, 0.02, 'a');
-      k.box(0.74, 0.008, 0.01, 'dark', 0, 1.25, 0.351);
-      k.box(0.025, 0.4, 0.04, 'b', -0.3, 1.32, 0.37); k.box(0.025, 0.6, 0.04, 'b', -0.3, 0.5, 0.37);
+      const steel = k.mat('a', { metalness: 0.55, roughness: 0.35 });
+      k.box(0.7, 0.05, 0.6, 'dark', 0, 0, -0.02);
+      k.rbox(0.75, 1.8, 0.66, 0.015, 'a', 0, 0.05, -0.02);
+      k.rbox(0.74, 0.58, 0.04, 0.014, steel, 0, 1.27, 0.34); // porta do freezer
+      k.rbox(0.74, 1.17, 0.04, 0.014, steel, 0, 0.07, 0.34); // porta da geladeira
+      k.box(0.7, 0.025, 0.002, 'dark', 0, 0.0, 0.31); // grade inferior
+      barHandle(k, 'b', -0.3, 1.5, 0.34, 0.36, 0.022);
+      barHandle(k, 'b', -0.3, 0.78, 0.6, 0.36, 0.022);
     },
   },
   {
     id: 'fogao', name: 'Fogão', cat: 'cozinha', w: 0.76, d: 0.65, h: 0.92, colors: { a: '#d9dcdf', b: '#1a1a1a', c: '#ffffff' }, slots: ['Corpo', 'Mesa'],
     build(k) {
-      k.box(0.76, 0.88, 0.63, 'a'); k.box(0.76, 0.02, 0.63, 'b', 0, 0.88, 0);
-      for (const [x, z] of [[-0.18, -0.15], [0.18, -0.15], [-0.18, 0.13], [0.18, 0.13]]) k.cyl(0.07, 0.07, 0.02, 'dark', x, 0.9, z);
-      k.box(0.6, 0.4, 0.01, 'glass', 0, 0.2, 0.316); k.box(0.55, 0.025, 0.03, 'metal', 0, 0.64, 0.33);
-      for (let i = 0; i < 5; i++) k.cyl(0.02, 0.02, 0.03, 'black', -0.24 + i * 0.12, 0.74, 0.32).rotation.x = Math.PI / 2;
-      k.box(0.76, 0.12, 0.03, 'a', 0, 0.9, -0.3);
+      const steel = k.mat('a', { metalness: 0.7, roughness: 0.3 });
+      k.box(0.76, 0.04, 0.6, 'dark', 0, 0, -0.01);
+      k.box(0.76, 0.84, 0.63, steel, 0, 0.04, 0);
+      k.rbox(0.76, 0.025, 0.63, 0.006, 'b', 0, 0.88, 0); // mesa de vidro
+      k.box(0.76, 0.12, 0.03, steel, 0, 0.9, -0.3);
+      for (const [x, z] of [[-0.18, -0.13], [0.18, -0.13], [-0.18, 0.14], [0.18, 0.14]]) {
+        k.cyl(0.062, 0.062, 0.012, 'dark', x, 0.905, z, 20); k.cyl(0.035, 0.04, 0.014, 'metal', x, 0.912, z, 16);
+        k.box(0.2, 0.012, 0.012, 'black', x, 0.918, z); k.box(0.012, 0.012, 0.2, 'black', x, 0.918, z);
+      }
+      k.box(0.7, 0.07, 0.025, 'black', 0, 0.75, 0.31); // painel de comandos
+      for (let i = 0; i < 5; i++) { zcyl(k, 0.019, 0.03, 'black', -0.24 + i * 0.12, 0.785, 0.335); zcyl(k, 0.012, 0.006, 'chrome', -0.24 + i * 0.12, 0.785, 0.351); }
+      k.box(0.64, 0.5, 0.012, 'black', 0, 0.12, 0.318); // porta do forno
+      k.box(0.5, 0.3, 0.004, 'glass', 0, 0.2, 0.326);
+      xcyl(k, 0.011, 0.56, 'chrome', 0, 0.66, 0.368, 10);
+      for (const s of [-1, 1]) k.box(0.014, 0.014, 0.04, 'chrome', s * 0.26, 0.653, 0.342);
     },
   },
   {
     id: 'pia', name: 'Bancada com pia', cat: 'cozinha', w: 1.2, d: 0.6, h: 0.92, colors: { a: '#f2efe9', b: '#3b3b3b', c: '#b9bec4' }, slots: ['Armário', 'Bancada', 'Metais'], surface: true,
     build(k) {
-      k.box(1.16, 0.1, 0.52, 'dark', 0, 0, -0.02); cabinet(k, 1.2, 0.78, 0.58, 2, 'a', 'c', 0.1);
-      k.box(1.2, 0.04, 0.6, 'b', 0, 0.88, 0);
-      k.box(0.55, 0.005, 0.38, 'chrome', 0.15, 0.921, 0.02);
-      k.box(0.5, 0.02, 0.33, 'dark', 0.15, 0.9, 0.02);
-      k.cyl(0.015, 0.015, 0.3, 'chrome', 0.15, 0.92, -0.22); k.box(0.03, 0.03, 0.18, 'chrome', 0.15, 1.2, -0.14);
+      const hx = 0.2, hz = -0.01, hw = 0.5, hd = 0.36, dep = 0.2;
+      k.box(1.16, 0.1, 0.52, 'dark', 0, 0, -0.02);
+      cabinet(k, 1.2, 0.78, 0.58, 2, 'a', 'c', 0.1, { hole: { x: hx, z: hz, w: hw, d: hd, depth: dep } });
+      // bancada com abertura para a cuba
+      bbox(k, -0.6, hx - hw / 2, -0.3, 0.3, 0.88, 0.04, 'b'); bbox(k, hx + hw / 2, 0.6, -0.3, 0.3, 0.88, 0.04, 'b');
+      bbox(k, hx - hw / 2, hx + hw / 2, -0.3, hz - hd / 2, 0.88, 0.04, 'b'); bbox(k, hx - hw / 2, hx + hw / 2, hz + hd / 2, 0.3, 0.88, 0.04, 'b');
+      const steel = k.mat('c', { metalness: 0.9, roughness: 0.28 });
+      // cuba de inox
+      const yb = 0.88 - dep + 0.004;
+      k.box(hw - 0.016, 0.006, hd - 0.016, steel, hx, yb, hz);
+      k.box(hw - 0.016, dep + 0.04 - 0.004, 0.006, steel, hx, yb, hz - hd / 2 + 0.003); k.box(hw - 0.016, dep + 0.04 - 0.004, 0.006, steel, hx, yb, hz + hd / 2 - 0.003);
+      k.box(0.006, dep + 0.04 - 0.004, hd - 0.016, steel, hx - hw / 2 + 0.003, yb, hz); k.box(0.006, dep + 0.04 - 0.004, hd - 0.016, steel, hx + hw / 2 - 0.003, yb, hz);
+      k.cyl(0.028, 0.028, 0.003, 'dark', hx, yb + 0.006, hz, 16);
+      for (const s of [-1, 1]) { k.box(hw + 0.03, 0.005, 0.016, steel, hx, 0.92, hz + s * (hd / 2 + 0.003)); k.box(0.016, 0.005, hd + 0.03, steel, hx + s * (hw / 2 + 0.003), 0.92, hz); }
+      // torneira gooseneck
+      const fz = -0.24, r = 0.09, top = 1.26;
+      k.cyl(0.026, 0.03, 0.04, steel, hx, 0.92, fz, 16); k.cyl(0.012, 0.014, top - 0.96, steel, hx, 0.96, fz, 12);
+      const arc = k.torus(r, 0.011, steel, hx, top, fz + r, Math.PI); arc.rotation.y = -Math.PI / 2;
+      k.cyl(0.011, 0.009, 0.08, steel, hx, top - 0.08, fz + 2 * r, 12); k.cyl(0.013, 0.013, 0.015, 'dark', hx, top - 0.095, fz + 2 * r, 12);
+      k.box(0.07, 0.014, 0.014, steel, hx + 0.05, 1.0, fz).rotation.z = 0.2;
     },
   },
   {
@@ -477,7 +620,8 @@ export const ITEMS = [
   },
   {
     id: 'aereo', name: 'Armário aéreo', cat: 'cozinha', w: 1.0, d: 0.35, h: 0.7, wall: true, elev: 1.5, colors: { a: '#f2efe9', b: '#b9bec4', c: '#ffffff' }, slots: ['Armário', 'Puxadores'], surface: true,
-    build(k) { cabinet(k, 1.0, 0.7, 0.35, 2, 'a', 'b'); },
+    toggles: [{ key: 'led', label: 'LED embaixo' }],
+    build(k, o) { cabinet(k, 1.0, 0.7, 0.35, 2, 'a', 'b', 0, { handle: 'bottom' }); if (o.led) k.box(0.94, 0.008, 0.02, k.bulb(), 0, -0.008, 0.1); },
   },
   {
     id: 'ilha', name: 'Ilha de cozinha', cat: 'cozinha', w: 1.8, d: 0.95, h: 0.92, colors: { a: '#2f4f4f', b: '#efefef', c: '#c9a227' }, slots: ['Armário', 'Tampo', 'Puxadores'], surface: true,
@@ -500,7 +644,7 @@ export const ITEMS = [
     build(k) {
       k.rbox(1.8, 0.05, 0.95, 0.01, 'b', 0, 0.71, 0); k.sqlegs(1.7, 0.85, 0.71, 0.06, 'b');
       for (const [x, z, r] of [[-0.55, 0.62, Math.PI], [0, 0.62, Math.PI], [0.55, 0.62, Math.PI], [-0.55, -0.62, 0], [0, -0.62, 0], [0.55, -0.62, 0]]) {
-        const s = new K(k.colors); chair(s); s.g.position.set(x, 0, z); s.g.rotation.y = r; k.g.add(s.g);
+        const s = new K(k.colors, k.textures, k.presets); chair(s); s.g.position.set(x, 0, z); s.g.rotation.y = r; k.g.add(s.g);
       }
     },
   },
@@ -847,7 +991,7 @@ export const ITEMS = [
     build(k) {
       k.rbox(0.9, 0.04, 0.9, 0.01, 'b', 0, 0.72, 0); k.sqlegs(0.84, 0.84, 0.72, 0.05, 'b');
       for (const [x, z, r] of [[0, 0.55, Math.PI], [0, -0.55, 0], [0.55, 0, -Math.PI / 2], [-0.55, 0, Math.PI / 2]]) {
-        const s = new K(k.colors); chair(s); s.g.position.set(x, 0, z); s.g.rotation.y = r; k.g.add(s.g);
+        const s = new K(k.colors, k.textures, k.presets); chair(s); s.g.position.set(x, 0, z); s.g.rotation.y = r; k.g.add(s.g);
       }
     },
   },
@@ -969,12 +1113,369 @@ export const ITEMS = [
     colors: { a: '#d9534f', b: '#f4e1c1', c: '#f0c040' }, slots: ['Tecido', 'Cordas e varanda', 'Listras'],
     build(k, o) { hammock(k, o); },
   },
+  // ================= Novos itens (referência: interiores do Planner 5D) =================
+  // ---- COZINHA ----
+  {
+    id: 'aereovidro', name: 'Armário aéreo com vidro', cat: 'cozinha', w: 0.9, d: 0.35, h: 0.7, wall: true, elev: 1.5,
+    colors: { a: '#f2efe9', b: '#b9bec4', c: '#f4f1ea' }, slots: ['Armário', 'Metal', 'Louças'], toggles: [{ key: 'led', label: 'LED embaixo' }],
+    build(k, o) {
+      cabinet(k, 0.9, 0.7, 0.35, 2, 'a', 'b', 0, { glass: true, shelves: 2, handle: 'bottom', toe: 0 });
+      const s1 = 0.7 / 3 + 0.006, s2 = (0.7 * 2) / 3 + 0.006, z = -0.02;
+      for (let i = 0; i < 6; i++) k.cyl(0.095, 0.08, 0.011, 'c', -0.25, 0.016 + i * 0.011, z, 20); // pilha de pratos
+      for (const x of [0.02, 0.12, 0.22, 0.32]) { k.cyl(0.032, 0.026, 0.07, 'c', x, 0.016, z, 14); }
+      for (let i = 0; i < 2; i++) k.cyl(0.08, 0.045, 0.07, 'c', -0.25, s1 + i * 0.05, z, 18); // tigelas empilhadas
+      for (const x of [0.0, 0.1, 0.2, 0.3]) k.cyl(0.03, 0.026, 0.12, 'glass', x, s1, z, 12); // copos
+      for (const x of [-0.3, -0.12, 0.06]) k.cyl(0.07, 0.04, 0.06, 'c', x, s2, z, 18);
+      k.cyl(0.045, 0.045, 0.16, 'c', 0.26, s2, z, 14); k.sph(0.05, 'c', 0.26, s2 + 0.2, z);
+      if (o.led) k.box(0.84, 0.008, 0.02, k.bulb(), 0, -0.008, 0.1);
+    },
+  },
+  {
+    id: 'coifa', name: 'Coifa de parede (inox)', cat: 'cozinha', w: 0.9, d: 0.5, h: 1.1, wall: true, elev: 1.5,
+    colors: { a: '#c4c9ce', b: '#2a2a2a', c: '#ffffff' }, slots: ['Inox', 'Detalhes'],
+    build(k) {
+      const steel = k.mat('a', { metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
+      frustum(k, 0.9, 0.5, 0.32, 0.3, 0.32, steel, 0, 0, 0, -0.1);
+      k.box(0.32, 0.78, 0.3, steel, 0, 0.32, -0.1);
+      k.box(0.8, 0.012, 0.42, 'b', 0, 0, -0.01); // filtro
+      for (const x of [-0.25, 0.25]) k.cyl(0.028, 0.028, 0.006, k.bulb(), x, -0.004, 0.1, 16);
+      k.box(0.12, 0.012, 0.012, 'b', 0, 0.1, 0.168).rotation.x = -0.55; // botões
+    },
+  },
+  {
+    id: 'torrequente', name: 'Torre quente (forno + micro-ondas)', cat: 'cozinha', w: 0.6, d: 0.6, h: 2.2,
+    colors: { a: '#f2efe9', b: '#b9bec4', c: '#1a1a1a' }, slots: ['Armário', 'Inox', 'Painel e vidro'],
+    build(k) {
+      const W = 0.6, D = 0.6, H = 2.2, fz = D / 2 - 0.012;
+      const steel = k.mat('b', { metalness: 0.85, roughness: 0.3 });
+      const gl = k.mat('c', { roughness: 0.08, metalness: 0.3 });
+      k.box(0.56, 0.08, 0.5, 'dark', 0, 0, -0.03);
+      k.box(W, H - 0.08, D - 0.012, 'a', 0, 0.08, -0.006);
+      shakerFront(k, W - 0.006, 0.46, 0, 0.083, fz, 'a'); barHandle(k, steel, 0, 0.5, 0.3, D / 2 + 0.006, 0.01, true);
+      // forno
+      k.box(0.594, 0.6, 0.025, steel, 0, 0.57, fz + 0.0125);
+      k.box(0.46, 0.34, 0.006, gl, 0, 0.62, fz + 0.026);
+      barHandle(k, steel, 0, 0.99, 0.42, fz + 0.025, 0.014, true);
+      k.box(0.1, 0.03, 0.004, 'screen', 0, 1.09, fz + 0.026);
+      for (const x of [-0.2, -0.13, 0.13, 0.2]) zcyl(k, 0.015, 0.02, 'dark', x, 1.09, fz + 0.035);
+      // micro-ondas
+      k.box(0.594, 0.4, 0.025, steel, 0, 1.2, fz + 0.0125);
+      k.box(0.34, 0.28, 0.006, gl, -0.08, 1.26, fz + 0.026);
+      barHandle(k, steel, 0.125, 1.4, 0.26, fz + 0.025, 0.012);
+      k.box(0.08, 0.03, 0.004, 'screen', 0.22, 1.5, fz + 0.026);
+      for (let i = 0; i < 3; i++) zcyl(k, 0.012, 0.01, 'dark', 0.22, 1.43 - i * 0.05, fz + 0.03);
+      // porta superior
+      shakerFront(k, W - 0.006, 0.567, 0, 1.632, fz, 'a'); barHandle(k, steel, 0.22, 1.632 + 0.07 + 0.1, 0.2, D / 2 + 0.006);
+    },
+  },
+  {
+    id: 'geladeiraduplex', name: 'Geladeira duplex inox', cat: 'cozinha', w: 0.9, d: 0.75, h: 1.8, colors: { a: '#b7bcc2', b: '#8f959b', c: '#1a1a1a' }, slots: ['Inox', 'Puxadores', 'Painel'],
+    build(k) {
+      const steel = k.mat('a', { metalness: 0.65, roughness: 0.32 });
+      k.box(0.84, 0.05, 0.62, 'dark', 0, 0, -0.03);
+      k.rbox(0.9, 1.75, 0.69, 0.015, 'a', 0, 0.05, -0.03);
+      k.rbox(0.396, 1.7, 0.04, 0.012, steel, -0.25, 0.07, 0.34);
+      k.rbox(0.496, 1.7, 0.04, 0.012, steel, 0.2, 0.07, 0.34);
+      barHandle(k, 'b', -0.09, 1.1, 0.8, 0.36, 0.022); barHandle(k, 'b', -0.005, 1.1, 0.8, 0.36, 0.022);
+      k.box(0.2, 0.3, 0.006, 'c', -0.26, 1.04, 0.36); // painel do dispenser
+      k.box(0.12, 0.04, 0.004, 'screen', -0.26, 1.28, 0.366);
+      k.box(0.12, 0.1, 0.006, 'black', -0.26, 1.08, 0.366);
+      k.box(0.78, 0.025, 0.002, 'dark', 0, 0.0, 0.31);
+    },
+  },
+  {
+    id: 'nichocozinha', name: 'Prateleira aberta com potes', cat: 'cozinha', w: 0.9, d: 0.22, h: 0.62, wall: true, elev: 1.4, surface: true,
+    colors: { a: '#a47a52', b: '#2a2a2a', c: '#d9b36a' }, slots: ['Madeira', 'Tampas', 'Conteúdo'],
+    build(k) {
+      const jar = (x, y, r, hh, z = 0) => {
+        k.cyl(r, r, hh, 'glass', x, y, z, 16); k.cyl(r * 0.9, r * 0.9, hh * 0.72, 'c', x, y + 0.003, z, 16); k.cyl(r * 1.04, r * 1.04, 0.016, 'b', x, y + hh, z, 16);
+      };
+      for (const y of [0.1, 0.42]) {
+        k.box(0.9, 0.03, 0.22, 'a', 0, y, 0);
+        for (const s of [-1, 1]) { k.box(0.016, y > 0.2 ? 0.1 : 0.1, 0.012, 'b', s * 0.36, y - 0.1, -0.1); k.box(0.016, 0.012, 0.19, 'b', s * 0.36, y - 0.012, -0.005); }
+      }
+      jar(-0.34, 0.13, 0.04, 0.12); jar(-0.25, 0.13, 0.045, 0.15); jar(-0.15, 0.13, 0.04, 0.1);
+      for (let i = 0; i < 3; i++) k.cyl(0.08 - i * 0.006, 0.045, 0.045, 'white', 0.08, 0.13 + i * 0.04, 0, 18);
+      k.cyl(0.032, 0.03, 0.08, 'white', 0.3, 0.13, 0.03, 14); k.cyl(0.032, 0.03, 0.08, 'white', 0.37, 0.13, -0.02, 14);
+      k.box(0.12, 0.2, 0.012, 'a', 0.22, 0.13, -0.07).rotation.x = -0.12;
+      jar(-0.35, 0.45, 0.05, 0.17); jar(-0.25, 0.45, 0.045, 0.13); jar(-0.15, 0.45, 0.05, 0.19); jar(-0.04, 0.45, 0.04, 0.11);
+      k.cyl(0.05, 0.04, 0.07, 'white', 0.22, 0.45, 0, 16); for (let i = 0; i < 4; i++) k.sph(0.04, i % 2 ? 'leaf' : 'leaf2', 0.22 + Math.cos(i * 1.6) * 0.03, 0.56 + (i % 2) * 0.03, Math.sin(i * 1.6) * 0.03, 1, 1.2, 1);
+      k.cyl(0.035, 0.03, 0.1, 'white', 0.35, 0.45, 0.02, 14);
+    },
+  },
+  {
+    id: 'cooktop', name: 'Bancada com cooktop', cat: 'cozinha', w: 0.9, d: 0.6, h: 0.92, surface: true,
+    colors: { a: '#f2efe9', b: '#3b3b3b', c: '#111111' }, slots: ['Armário', 'Bancada', 'Vidro do cooktop'],
+    build(k) {
+      k.box(0.86, 0.1, 0.52, 'dark', 0, 0, -0.02);
+      cabinet(k, 0.9, 0.78, 0.58, 2, 'a', 'metal', 0.1);
+      k.box(0.9, 0.04, 0.6, 'b', 0, 0.88, 0);
+      k.rbox(0.6, 0.012, 0.52, 0.004, k.mat('c', { roughness: 0.06, metalness: 0.4 }), 0, 0.92, 0);
+      for (const s of [-1, 1]) { k.box(0.612, 0.004, 0.008, 'metal', 0, 0.92, s * 0.264); k.box(0.008, 0.004, 0.52, 'metal', s * 0.304, 0.92, 0); }
+      for (const [x, z, r] of [[-0.15, -0.1, 0.07], [0.15, -0.1, 0.055], [-0.15, 0.1, 0.05], [0.15, 0.1, 0.075]]) {
+        k.torus(r, 0.0025, 'metal', x, 0.9335, z).rotation.x = Math.PI / 2;
+        k.torus(r * 0.55, 0.002, 'metal', x, 0.9335, z).rotation.x = Math.PI / 2;
+      }
+      for (let i = 0; i < 6; i++) k.cyl(0.007, 0.007, 0.001, 'metal', -0.15 + i * 0.06, 0.9335, 0.225, 10);
+    },
+  },
+  {
+    id: 'barrafacas', name: 'Barra de facas', cat: 'cozinha', w: 0.45, d: 0.05, h: 0.3, wall: true, elev: 1.3,
+    colors: { a: '#a47a52', b: '#c8ccd0', c: '#222222' }, slots: ['Madeira', 'Lâminas', 'Cabos'],
+    build(k) {
+      k.rbox(0.45, 0.04, 0.025, 0.008, 'a', 0, 0.26, -0.01);
+      const blade = k.mat('b', { metalness: 0.9, roughness: 0.25 });
+      [[-0.15, 0.17, 0.045], [-0.05, 0.14, 0.03], [0.05, 0.19, 0.04], [0.15, 0.12, 0.03]].forEach(([x, bl, bw]) => {
+        k.box(bw, bl, 0.003, blade, x, 0.26 - bl + 0.01, 0.006);
+        k.rbox(0.02, 0.095, 0.016, 0.006, 'c', x, 0.26 - bl - 0.085, 0.006);
+      });
+    },
+  },
+  // ---- JANTAR ----
+  {
+    id: 'cadeiraveludo', name: 'Cadeira de jantar em veludo', cat: 'jantar', w: 0.55, d: 0.58, h: 0.85, colors: { a: '#2f6f6a', b: '#1a1a1a', c: '#c9a227' }, slots: ['Estofado', 'Pés', 'Ponteiras'],
+    build(k) {
+      const velvet = k.mat('a', { roughness: 0.95 });
+      const blk = k.mat('b', { metalness: 0.6, roughness: 0.4 });
+      const gold = k.mat('c', { metalness: 0.9, roughness: 0.25 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const bot = new THREE.Vector3(sx * 0.225, 0, sz * 0.22), top = new THREE.Vector3(sx * 0.19, 0.4, sz * 0.19);
+        const mid = bot.clone().lerp(top, 0.14);
+        rope(k, bot, mid, 0.0115, gold); rope(k, mid, top, 0.0095, blk);
+      }
+      k.rbox(0.46, 0.04, 0.46, 0.015, blk, 0, 0.36, 0.02);
+      k.rbox(0.45, 0.11, 0.5, 0.045, velvet, 0, 0.39, 0.02); // assento grosso
+      arcWall(k, 0.25, 0, -0.02, 2.0, 0.42, 0.14, 0.43, 0.05, velvet, 0.02, 0.2); // concha: encosto que abraça e vira braços
+    },
+  },
+  {
+    id: 'mesamacica', name: 'Mesa de madeira maciça', cat: 'jantar', w: 2.0, d: 0.95, h: 0.76, surface: true, colors: { a: '#9a6b43', b: '#7a5232', c: '#ffffff' }, slots: ['Tampo', 'Pés'],
+    build(k) {
+      k.rbox(2.0, 0.07, 0.95, 0.012, 'a', 0, 0.69, 0);
+      for (const z of [-0.158, 0.158]) k.box(1.96, 0.002, 0.003, 'dark', 0, 0.759, z);
+      for (const s of [-1, 1]) { k.box(1.7, 0.1, 0.03, 'b', 0, 0.59, s * 0.37); k.box(0.03, 0.1, 0.7, 'b', s * 0.84, 0.59, 0); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(0.1, 0.69, 0.1, 'b', sx * 0.86, 0, sz * 0.36);
+      k.box(1.62, 0.05, 0.07, 'b', 0, 0.22, 0);
+    },
+  },
+  // ---- ILUMINAÇÃO ----
+  {
+    id: 'spot', name: 'Spot embutido', cat: 'luz', w: 0.1, d: 0.1, h: 0.03, ceiling: true, colors: { a: '#f6f6f4', b: '#ffffff', c: '#ffffff' }, slots: ['Aro'], light: { y: 0, color: '#fff2dd', intensity: 4, dist: 6 },
+    build(k) { k.cyl(0.05, 0.05, 0.012, 'a', 0, 0.018, 0, 24); k.cyl(0.036, 0.036, 0.004, k.bulb(), 0, 0.014, 0, 24); },
+  },
+  {
+    id: 'pendenteanel', name: 'Pendente anel LED', cat: 'luz', w: 0.8, d: 0.8, h: 1.1, ceiling: true, colors: { a: '#1f1f1f', b: '#1f1f1f', c: '#ffffff' }, slots: ['Anel', 'Cabos'], light: { y: 0.08, color: '#ffe2b0', intensity: 7, dist: 9 },
+    build(k) {
+      k.torus(0.35, 0.022, 'a', 0, 0.14, 0).rotation.x = Math.PI / 2;
+      k.torus(0.35, 0.015, k.bulb(), 0, 0.118, 0).rotation.x = Math.PI / 2;
+      k.cyl(0.07, 0.07, 0.025, 'b', 0, 1.075, 0);
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.094 + 0.4;
+        rope(k, new THREE.Vector3(Math.cos(a) * 0.35, 0.16, Math.sin(a) * 0.35), new THREE.Vector3(Math.cos(a) * 0.04, 1.075, Math.sin(a) * 0.04), 0.003, 'b');
+      }
+    },
+  },
+  {
+    id: 'pendentelinear', name: 'Pendente linear', cat: 'luz', w: 1.4, d: 0.12, h: 1.0, ceiling: true, colors: { a: '#1f1f1f', b: '#1f1f1f', c: '#ffffff' }, slots: ['Barra', 'Cabos'], light: { y: 0.15, color: '#ffe2b0', intensity: 7, dist: 8 },
+    build(k) {
+      k.rbox(1.4, 0.05, 0.07, 0.015, 'a', 0, 0.2, 0);
+      k.box(1.34, 0.006, 0.05, k.bulb(), 0, 0.196, 0);
+      for (const x of [-0.5, 0.5]) { k.cyl(0.035, 0.035, 0.02, 'b', x, 0.98, 0, 14); rope(k, new THREE.Vector3(x, 0.25, 0), new THREE.Vector3(x, 0.98, 0), 0.003, 'b'); }
+    },
+  },
+  {
+    id: 'trilho', name: 'Trilho com spots', cat: 'luz', w: 1.2, d: 0.12, h: 0.3, ceiling: true, colors: { a: '#1f1f1f', b: '#ffffff', c: '#ffffff' }, slots: ['Metal'], light: { y: 0.1, color: '#fff2dd', intensity: 5, dist: 7 },
+    build(k) {
+      k.box(1.2, 0.025, 0.03, 'a', 0, 0.275, 0);
+      [[-0.4, 0.55, 0.15], [0, 0.5, -0.1], [0.4, 0.6, 0.12]].forEach(([x, tx, tz]) => {
+        const g = subGroup(k, x, 0.265, 0, () => {
+          k.box(0.016, 0.04, 0.016, 'a', 0, -0.035, 0);
+          k.cyl(0.032, 0.038, 0.1, 'a', 0, -0.145, 0, 16);
+          k.cyl(0.028, 0.028, 0.004, k.bulb(), 0, -0.147, 0, 16);
+        });
+        g.rotation.set(tx, 0, tz);
+      });
+    },
+  },
+  // ---- SALA ----
+  {
+    id: 'sofacanto', name: 'Sofá de canto modular', cat: 'sala', w: 2.9, d: 1.8, h: 0.86, colors: { a: '#8b9a8a', b: '#2a2a2a', c: '#e9e1d2' }, slots: ['Tecido', 'Pés', 'Almofadas'],
+    build(k) {
+      const W = 2.9, lh = 0.12;
+      for (const [x, z] of [[-1.35, -0.8], [-1.35, -0.05], [0, -0.8], [0, -0.05], [1.35, -0.8], [1.35, 0.8], [0.6, 0.8], [0.6, -0.05]]) k.cyl(0.026, 0.013, lh, 'b', x, 0, z, 12);
+      k.rbox(W, 0.2, 0.95, 0.05, 'a', 0, lh, -0.425);
+      k.rbox(0.95, 0.2, 0.85, 0.05, 'a', W / 2 - 0.475, lh, 0.475);
+      k.rbox(0.2, 0.52, 0.95, 0.09, 'a', -W / 2 + 0.1, lh, -0.425);
+      k.rbox(0.2, 0.52, 1.8, 0.09, 'a', W / 2 - 0.1, lh, 0);
+      k.rbox(W - 0.02, 0.5, 0.2, 0.08, 'a', 0, lh + 0.2, -0.8);
+      for (let i = 0; i < 2; i++) k.rbox(0.861, 0.15, 0.68, 0.06, 'a', -1.25 + 0.4375 + 0.875 * i, lh + 0.2, -0.31);
+      k.rbox(0.73, 0.15, 1.53, 0.06, 'a', 0.875, lh + 0.2, 0.115);
+      for (const x of [-0.375, 0.505]) k.box(0.004, 0.012, 0.68, 'dark', x, lh + 0.206, -0.31);
+      for (let i = 0; i < 3; i++) k.rbox(0.8, 0.4, 0.15, 0.07, 'a', -1.25 + 0.4167 + 0.8333 * i, lh + 0.3, -0.62).rotation.x = -0.17;
+      k.rbox(0.4, 0.4, 0.12, 0.05, 'c', -1.0, lh + 0.36, -0.5).rotation.set(-0.3, 0.3, 0);
+      k.rbox(0.4, 0.4, 0.12, 0.05, 'c', 1.0, lh + 0.36, -0.5).rotation.set(-0.3, -0.3, 0);
+    },
+  },
+  {
+    id: 'poltronaboucle', name: 'Poltrona bouclê', cat: 'sala', w: 0.8, d: 0.78, h: 0.78, colors: { a: '#efe9dd', b: '#6b4a2f', c: '#ffffff' }, slots: ['Bouclê', 'Pés'],
+    build(k) {
+      const bou = k.mat('a', { roughness: 1 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) rope(k, new THREE.Vector3(sx * 0.3, 0, sz * 0.27), new THREE.Vector3(sx * 0.22, 0.16, sz * 0.2), 0.017, 'b');
+      k.rbox(0.62, 0.17, 0.64, 0.07, bou, 0, 0.13, 0);
+      arcWall(k, 0.3, 0, -0.02, 1.9, 0.18, 0.26, 0.6, 0.17, bou, 0.07, 0.12);
+      k.rbox(0.56, 0.15, 0.5, 0.07, bou, 0, 0.27, 0.05);
+    },
+  },
+  {
+    id: 'estantevazada', name: 'Estante vazada divisória', cat: 'sala', w: 1.2, d: 0.35, h: 1.9, colors: { a: '#a47a52', b: '#2a2a2a', c: '#e9e4da' }, slots: ['Madeira', 'Ripas', 'Objetos'],
+    build(k) {
+      const W = 1.2, D = 0.35, H = 1.9;
+      for (const x of [-0.585, -0.195, 0.195, 0.585]) k.box(0.03, H, D, 'a', x, 0, 0);
+      for (const y of [0, 0.38, 0.76, 1.14, 1.52, H - 0.03]) k.box(W, 0.03, D, 'a', 0, y, 0);
+      for (const [cx, y0, hh] of [[0, 0.03, 0.35], [-0.39, 1.55, 0.32], [0.39, 1.55, 0.32]]) for (let i = 0; i < 7; i++) k.box(0.012, hh, 0.014, 'b', cx - 0.15 + i * 0.05, y0, D / 2 - 0.03);
+      subGroup(k, -0.39, 0, 0, () => bookRow(k, 0.34, 0.41, 0, 0.22, 3));
+      k.sph(0.08, 'c', 0, 0.51, 0, 1, 1.2, 1); k.cyl(0.03, 0.04, 0.08, 'c', 0, 0.59, 0, 14);
+      k.box(0.24, 0.04, 0.2, 'c', 0.39, 0.41, 0); k.box(0.2, 0.04, 0.18, 'b', 0.39, 0.45, 0); k.sph(0.045, 'a', 0.39, 0.53, 0);
+      k.cyl(0.04, 0.05, 0.28, 'c', -0.39, 0.79, 0, 16);
+      k.box(0.24, 0.05, 0.2, 'b', 0, 0.79, 0); k.box(0.22, 0.04, 0.18, 'c', 0, 0.84, 0); k.cyl(0.04, 0.04, 0.12, 'a', 0, 0.88, 0, 14);
+      subGroup(k, 0.39, 0, 0, () => bookRow(k, 0.34, 0.79, 0, 0.22, 5));
+      subGroup(k, -0.39, 0, 0, () => bookRow(k, 0.34, 1.17, 0, 0.22, 8));
+      subGroup(k, 0, 1.17, 0, () => plant(k, 0.3, 0.06, 'c'));
+      k.cyl(0.05, 0.035, 0.1, 'c', 0.39, 1.17, 0, 16); k.sph(0.06, 'c', 0.39, 1.4, 0, 1, 0.9, 1);
+      k.sph(0.07, 'c', 0, 1.62, 0, 1, 1.15, 1);
+    },
+  },
+  {
+    id: 'tapetepeludo', name: 'Tapete redondo felpudo', cat: 'sala', w: 1.6, d: 1.6, h: 0.025, colors: { a: '#efe9dd', b: '#ffffff', c: '#ffffff' }, slots: ['Felpudo'], rug: true,
+    build(k) {
+      k.cyl(0.79, 0.79, 0.014, 'a', 0, 0, 0, 36);
+      for (let r = 0.77, i = 0; r > 0.05; r -= 0.07, i++) { const t = k.torus(r, 0.022, 'a', 0, 0.012, 0); t.rotation.x = Math.PI / 2; t.scale.z = 0.55; }
+      k.cyl(0.07, 0.07, 0.02, 'a', 0, 0.005, 0, 14);
+    },
+  },
+  // ---- DECORAÇÃO ----
+  {
+    id: 'vasogalhos', name: 'Vaso com galhos secos', cat: 'decor', w: 0.4, d: 0.4, h: 1.0, colors: { a: '#e9e1d3', b: '#6b5646', c: '#d9c3a0' }, slots: ['Vaso', 'Galhos', 'Folhas secas'],
+    build(k) {
+      k.cyl(0.07, 0.09, 0.04, 'a', 0, 0, 0, 20); k.sph(0.12, 'a', 0, 0.17, 0, 1, 1.25, 1); k.cyl(0.045, 0.07, 0.1, 'a', 0, 0.26, 0, 18);
+      k.cyl(0.04, 0.04, 0.004, 'dark', 0, 0.357, 0, 14);
+      const p0 = new THREE.Vector3(0, 0.34, 0);
+      for (let i = 0; i < 8; i++) {
+        const f = i * 2.4, al = 0.12 + 0.34 * (((i * 37) % 10) / 10), L = 0.5 + 0.14 * (((i * 53) % 10) / 10);
+        const dir = new THREE.Vector3(Math.sin(al) * Math.cos(f), Math.cos(al), Math.sin(al) * Math.sin(f));
+        const end = p0.clone().addScaledVector(dir, L);
+        rope(k, p0, end, 0.0045, 'b');
+        for (const t of [0.55, 0.8]) {
+          const q = p0.clone().addScaledVector(dir, L * t);
+          const d2 = dir.clone().add(new THREE.Vector3(Math.sin(f + 1.3 + t * 3) * 0.7, 0.15, Math.cos(f + 1.3 + t * 3) * 0.7)).normalize();
+          const e2 = q.clone().addScaledVector(d2, 0.2);
+          rope(k, q, e2, 0.003, 'b'); k.sph(0.012, 'c', e2.x, e2.y, e2.z, 1, 1.6, 1);
+        }
+        k.sph(0.014, 'c', end.x, end.y, end.z, 1, 1.8, 1);
+      }
+    },
+  },
+  {
+    id: 'fruteira', name: 'Fruteira com frutas', cat: 'decor', w: 0.36, d: 0.36, h: 0.2, colors: { a: '#c9a27a', b: '#c0392b', c: '#f08a24' }, slots: ['Fruteira', 'Maçãs', 'Laranjas'],
+    build(k) {
+      k.cyl(0.08, 0.08, 0.012, 'a', 0, 0, 0, 20);
+      openCone(k, 0.17, 0.08, 0.09, 'a', 0, 0, 0, 24); k.torus(0.17, 0.006, 'a', 0, 0.09, 0).rotation.x = Math.PI / 2;
+      k.cyl(0.15, 0.15, 0.004, 'dark', 0, 0.075, 0, 20);
+      const F2 = [[0, 0.12, 0, 'b'], [0.09, 0.115, 0.04, 'c'], [-0.08, 0.115, 0.05, 'c'], [-0.03, 0.115, -0.09, 'b'], [0.07, 0.115, -0.07, 'leaf2'], [0.0, 0.18, 0.0, 'c'], [-0.06, 0.17, -0.03, 'b']];
+      for (const [x, y, z, m] of F2) k.sph(0.045, m, x, y, z, 1, 0.92, 1);
+      k.cyl(0.003, 0.003, 0.02, 'trunk', 0, 0.215, 0, 6);
+    },
+  },
+  {
+    id: 'potes', name: 'Conjunto de potes', cat: 'decor', w: 0.4, d: 0.2, h: 0.22, colors: { a: '#a47a52', b: '#d9b36a', c: '#ffffff' }, slots: ['Madeira', 'Conteúdo'],
+    build(k) {
+      k.rbox(0.4, 0.015, 0.2, 0.005, 'a');
+      [[-0.14, 0.065, 0.2], [-0.04, 0.05, 0.14], [0.06, 0.055, 0.17], [0.15, 0.04, 0.11]].forEach(([x, r, hh]) => {
+        k.cyl(r, r, hh, 'glass', x, 0.015, 0, 18); k.cyl(r * 0.88, r * 0.88, hh * 0.7, 'b', x, 0.018, 0, 18);
+        k.cyl(r * 1.04, r * 1.04, 0.02, 'a', x, 0.015 + hh, 0, 18);
+      });
+    },
+  },
+  {
+    id: 'plantapendente', name: 'Planta pendente', cat: 'decor', w: 0.5, d: 0.5, h: 1.2, ceiling: true, colors: { a: '#e8dcc8', b: '#a47a52', c: '#ffffff' }, slots: ['Vaso', 'Cordas'],
+    build(k) {
+      const hook = new THREE.Vector3(0, 1.2, 0);
+      k.cyl(0.02, 0.02, 0.015, 'b', 0, 1.185, 0, 10);
+      for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.3; rope(k, new THREE.Vector3(Math.cos(a) * 0.14, 0.92, Math.sin(a) * 0.14), hook, 0.003, 'b'); }
+      k.cyl(0.14, 0.09, 0.15, 'a', 0, 0.78, 0, 24); k.cyl(0.125, 0.125, 0.01, 'soil', 0, 0.925, 0, 20);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.sph(0.09, i % 2 ? 'leaf' : 'leaf2', Math.cos(a) * 0.08, 1.0, Math.sin(a) * 0.08, 1, 0.7, 1); }
+      for (let s = 0; s < 7; s++) {
+        const a = s * 0.9 + 0.2, n = 3 + (s % 4);
+        for (let j = 0; j < n; j++) k.sph(0.032, (s + j) % 2 ? 'leaf' : 'leaf2', Math.cos(a) * (0.16 + 0.015 * Math.sin(j)), 0.84 - j * 0.1, Math.sin(a) * (0.16 + 0.015 * Math.sin(j)), 1, 1.6, 0.7);
+      }
+    },
+  },
+  {
+    id: 'quadroabstrato', name: 'Quadro abstrato grande', cat: 'decor', w: 1.2, d: 0.04, h: 0.9, wall: true, elev: 1.2, colors: { a: '#d9774a', b: '#2f5d62', c: '#1f1f1f' }, slots: ['Cor 1', 'Cor 2', 'Moldura'],
+    build(k) {
+      k.box(1.2, 0.9, 0.035, 'c');
+      k.box(1.16, 0.86, 0.006, 'white', 0, 0.02, 0.019);
+      zcyl(k, 0.27, 0.004, 'a', -0.22, 0.5, 0.024, 32);
+      zcyl(k, 0.18, 0.004, 'b', 0.26, 0.36, 0.026, 28);
+      zcyl(k, 0.1, 0.004, 'white', 0.1, 0.62, 0.028, 24);
+      k.box(0.6, 0.07, 0.004, 'c', 0.15, 0.24, 0.03).rotation.z = 0.3;
+      k.box(0.5, 0.02, 0.004, 'a', 0.28, 0.63, 0.027).rotation.z = -0.15;
+      k.box(0.03, 0.5, 0.004, 'b', -0.5, 0.22, 0.027);
+    },
+  },
+  {
+    id: 'espelhoredondo', name: 'Espelho redondo com moldura', cat: 'decor', w: 0.8, d: 0.04, h: 0.8, wall: true, elev: 1.0, colors: { a: '#b8924a', b: '#ffffff', c: '#ffffff' }, slots: ['Moldura'],
+    build(k) {
+      zcyl(k, 0.37, 0.012, 'mirror', 0, 0.4, 0.014, 40);
+      zcyl(k, 0.38, 0.016, 'dark', 0, 0.4, 0.004, 40);
+      k.torus(0.385, 0.017, k.mat('a', { metalness: 0.8, roughness: 0.3 }), 0, 0.4, 0.02);
+    },
+  },
+  // ---- QUARTO ----
+  {
+    id: 'camaestofada', name: 'Cama casal com cabeceira estofada', cat: 'quarto', w: 1.8, d: 2.15, h: 1.35, colors: { a: '#c8b8a6', b: '#f1ede6', c: '#8a9a8f' }, slots: ['Cabeceira', 'Roupa de cama', 'Manta e almofadas'],
+    build(k) {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(0.04, 0.025, 0.1, 'black', sx * 0.82, 0, sz * 0.9 + 0.04, 10);
+      k.rbox(1.8, 0.22, 2.0, 0.03, 'trunk', 0, 0.1, 0.04);
+      k.rbox(1.72, 0.24, 1.92, 0.06, 'white', 0, 0.3, 0.07);
+      k.rbox(1.78, 0.1, 1.5, 0.045, 'b', 0, 0.5, 0.27);
+      for (const s of [-1, 1]) k.rbox(0.05, 0.3, 1.5, 0.025, 'b', s * 0.89, 0.25, 0.27);
+      k.rbox(1.74, 0.07, 0.28, 0.03, 'white', 0, 0.58, -0.38);
+      k.rbox(1.76, 0.06, 0.42, 0.025, 'c', 0, 0.595, 0.72);
+      k.rbox(1.74, 0.3, 0.05, 0.025, 'c', 0, 0.3, 1.0);
+      // cabeceira estofada com canais
+      k.rbox(1.8, 1.25, 0.1, 0.05, 'a', 0, 0.1, -1.025);
+      const n = Math.floor((1.8 - 0.1) / 0.15);
+      for (let i = 0; i < n; i++) k.rbox(0.13, 1.1, 0.05, 0.022, 'a', -0.85 + 0.075 + i * (1.7 / n), 0.17, -0.97);
+      for (const x of [-0.45, 0.45]) k.rbox(0.62, 0.15, 0.38, 0.07, 'white', x, 0.62, -0.72).rotation.x = -0.25;
+      for (const x of [-0.3, 0.3]) k.rbox(0.45, 0.13, 0.3, 0.06, 'c', x, 0.7, -0.52).rotation.x = -0.3;
+      k.rbox(0.5, 0.12, 0.22, 0.05, 'a', 0, 0.74, -0.42).rotation.x = -0.35;
+    },
+  },
+  // ---- BANHEIRO ----
+  {
+    id: 'cubaapoio', name: 'Bancada com cuba de apoio', cat: 'banheiro', w: 0.9, d: 0.48, h: 0.8, wall: true, elev: 0.45, surface: true, colors: { a: '#6b4a2f', b: '#fbfbfb', c: '#e4e8ec' }, slots: ['Gabinete', 'Cuba', 'Metais'],
+    build(k) {
+      const steel = k.mat('c', { metalness: 0.9, roughness: 0.25 });
+      cabinet(k, 0.9, 0.42, 0.48, 2, 'a', 'c', 0, { toe: 0, handle: 'top' });
+      k.rbox(0.92, 0.04, 0.5, 0.008, 'b', 0, 0.42, 0);
+      // cuba de apoio
+      openCone(k, 0.19, 0.14, 0.13, 'b', 0, 0.46, 0.02, 32, { roughness: 0.12 }); k.cyl(0.14, 0.14, 0.008, 'b', 0, 0.46, 0.02, 32);
+      k.torus(0.19, 0.008, k.mat('b', { roughness: 0.12 }), 0, 0.59, 0.02).rotation.x = Math.PI / 2;
+      k.cyl(0.026, 0.026, 0.004, steel, 0, 0.467, 0.02, 16);
+      // torneira alta
+      k.cyl(0.02, 0.024, 0.03, steel, 0, 0.46, -0.17, 16); k.cyl(0.011, 0.011, 0.3, steel, 0, 0.49, -0.17, 12);
+      const arc = k.torus(0.05, 0.01, steel, 0, 0.79, -0.12, Math.PI); arc.rotation.y = -Math.PI / 2;
+      k.cyl(0.01, 0.008, 0.06, steel, 0, 0.73, -0.07, 12);
+      k.cyl(0.008, 0.008, 0.045, steel, 0.03, 0.62, -0.17, 10).rotation.z = Math.PI / 2.6;
+    },
+  },
 ];
 
 export const ITEM_MAP = Object.fromEntries(ITEMS.map((d) => [d.id, d]));
 
-export function buildItem(def, colors, textures, o) {
-  const k = new K({ ...def.colors, ...(colors || {}) }, textures);
+export function buildItem(def, colors, textures, o, presets) {
+  const k = new K({ ...def.colors, ...(colors || {}) }, textures, presets || {});
   def.build(k, o || {});
   return k.g;
 }

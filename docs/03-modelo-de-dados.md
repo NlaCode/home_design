@@ -71,7 +71,9 @@ floors: {
   rot: 1.5708,                // radianos
   s: [1.14, 1, 1],            // escala em X (largura), Y (altura), Z (profundidade)
   colors: { a, b, c },        // cores dos 3 "slots" do item
+  mats: { a: 'calacatta' },   // textura predefinida (id de TEX) por slot; a cor do slot tinge a textura (opcional)
   tex: { a: assetId },        // foto usada como tecido/acabamento principal (opcional)
+  // prioridade por slot: foto (tex) > material (mats) > cor lisa
   closed: true,               // itens com "toggles" (cortinas, persiana): fechada/abaixada
   len: 3.85, hy: 1.75, free: false } // só a rede (span): distância entre paredes, altura dos ganchos, com suporte
 ```
