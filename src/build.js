@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { floorParts, partCovers } from './floors.js';
 import { BASE, SLAB, LEVEL_H, floorY, wallBaseY, wallLen, shade, rad } from './util.js';
 import { getTexture, texInfo } from './textures.js';
+import { S, edit } from './state.js';
+import { buildParts } from './objects.js';
 
 // ---------- Aberturas (portas e janelas) ----------
 export const OPENINGS = {
@@ -18,6 +20,33 @@ export const OPENINGS = {
   redonda: { name: 'Janela redonda', icon: '⭕', kind: 'window', w: 0.8, h: 0.8, sill: 1.3, round: true, colors: { a: '#f4f4f4', b: '#f4f4f4' } },
 };
 
+// Definição de uma abertura: embutida, personalizada (S.data.opendefs) ou, se foi apagada, porta comum
+export function openingDef(type) {
+  return OPENINGS[type] || S.data?.opendefs?.[type] || OPENINGS.porta;
+}
+
+// Cria um tipo personalizado de porta/janela e devolve o id ('o1', 'o2', ...)
+export function addOpeningDef(def) {
+  return edit((d) => {
+    d.opendefs = d.opendefs || {};
+    let n = 1;
+    while (d.opendefs['o' + n] || OPENINGS['o' + n]) n++;
+    const id = 'o' + n;
+    const kind = def.kind === 'window' ? 'window' : 'door';
+    d.opendefs[id] = {
+      id,
+      name: def.name || (kind === 'window' ? 'Minha janela' : 'Minha porta'),
+      kind,
+      w: def.w || (kind === 'window' ? 1.2 : 0.9),
+      h: def.h || (kind === 'window' ? 1.2 : 2.1),
+      sill: def.sill ?? (kind === 'window' ? 1.0 : 0),
+      colors: { a: '#ffffff', b: '#888888', c: '#ffffff', ...(def.colors || {}) },
+      parts: def.parts || [],
+    };
+    return id;
+  });
+}
+
 const glassMat = () => new THREE.MeshStandardMaterial({ color: '#bfe3f2', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false });
 
 function mk(geo, mat, x, y, z, ud) {
@@ -30,8 +59,16 @@ function mk(geo, mat, x, y, z, ud) {
 }
 
 function buildOpeningModel(o, t, ud) {
-  const def = OPENINGS[o.type] || OPENINGS.porta;
+  const def = openingDef(o.type);
   const g = new THREE.Group();
+  if (def.parts?.length) {
+    // modelo personalizado: origem no centro do vão, rente ao piso; frente = +Z
+    const inner = buildParts(def.parts, { ...(def.colors || {}), ...(o.colors || {}) }, {});
+    inner.scale.set(o.w / (def.w || o.w), o.h / (def.h || o.h), 1);
+    inner.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData = { ...ud }; } });
+    g.add(inner);
+    return g;
+  }
   const a = new THREE.MeshStandardMaterial({ color: o.colors?.a || def.colors.a, roughness: 0.5 });
   const b = new THREE.MeshStandardMaterial({ color: o.colors?.b || def.colors.b, roughness: 0.6 });
   const chrome = new THREE.MeshStandardMaterial({ color: '#dfe3e6', roughness: 0.15, metalness: 1 });

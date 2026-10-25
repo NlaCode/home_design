@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { S, edit, beginLive, live, endLive, getLevel, findObj } from './state.js';
 import { W, ndcFromEvent, planePoint, pick, sync, makeObjectRecord, setSelection } from './world.js';
-import { buildWall, buildRoof, OPENINGS } from './build.js';
+import { buildWall, buildRoof, openingDef } from './build.js';
 import { objectDef } from './objects.js';
 import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
 import { bus } from './bus.js';
@@ -33,7 +33,7 @@ export const T = {
 
 /** Medidas que a próxima porta/janela deste tipo vai ter (padrão do catálogo + o que o usuário digitou). */
 export function openingSize(type) {
-  const def = OPENINGS[type] || OPENINGS.porta;
+  const def = openingDef(type);
   const o = T.opts.openSize[type] || {};
   return { w: o.w || def.w, h: o.h || def.h, sill: o.sill ?? def.sill ?? 0 };
 }
@@ -588,7 +588,7 @@ tools.floor = {
 tools.opening = {
   hint: 'Passe sobre uma parede e clique para colocar · Alt = posição livre',
   move(e) {
-    const def = OPENINGS[T.opts.opening];
+    const def = openingDef(T.opts.opening);
     const size = openingSize(T.opts.opening);
     let h = pick(ndcFromEvent(e), ['wall', 'opening'], { level: S.level });
     if (!h) {

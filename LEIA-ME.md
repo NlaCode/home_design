@@ -38,9 +38,12 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 ## Foto → objeto
 
 1. Clique em **Criar com Foto** (ou arraste uma imagem para a janela).
-2. O fundo é removido automaticamente (há também a opção *Remover com IA*, que baixa um modelo uma vez, ~40 MB).
-3. Escolha o tipo: **Recorte 3D**, **Volume 3D**, **Móvel do catálogo** (usa a foto como tecido/acabamento), **Bloco com foto**, **Quadro/Painel**, **Tapete**, **Textura** (para paredes e pisos) ou **Modelar com IA**.
-4. Ajuste medidas e cores e clique em **Criar e colocar na casa**. O objeto fica salvo em *Mobiliar → Meus objetos*.
+2. **Analisar foto com IA** (recomendado): o Claude olha a imagem, diz o que encontrou — porta, móvel, piso — com as medidas em cm, e você clica no item que quer recriar. A foto é recortada nesse item e o app já escolhe o modo certo. Precisa da chave da API (veja abaixo).
+3. Sem IA, o fundo é removido automaticamente (há também *Remover com IA*, que baixa um modelo uma vez, ~40 MB). Se a foto for de um ambiente inteiro, o app avisa que o recorte não serve e oferece a análise.
+4. Escolha o tipo: **Porta / Janela**, **Recorte 3D**, **Volume 3D**, **Móvel do catálogo** (usa a foto como tecido/acabamento), **Bloco com foto**, **Quadro/Painel**, **Tapete**, **Textura** (para paredes e pisos) ou **Modelar com IA**.
+5. Ajuste medidas e cores e clique em **Criar e colocar na casa**. O objeto fica em *Mobiliar → Meus objetos*; portas e janelas ficam em *Construir → Portas/Janelas → Minhas portas*, prontas para colocar em qualquer parede (elas abrem o vão sozinhas).
+
+> A foto precisa mostrar o objeto. Numa foto de ambiente inteiro, use a análise com IA e escolha o item — é o que faz a diferença entre um recorte sem sentido e a porta certa.
 
 ### Recursos com IA (opcional)
 

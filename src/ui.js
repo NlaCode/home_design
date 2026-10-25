@@ -5,7 +5,7 @@ import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibil
 import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan } from './tools.js';
 import { CATS, ITEMS, ITEM_MAP } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
-import { OPENINGS, ROOF_STYLES } from './build.js';
+import { OPENINGS, openingDef, ROOF_STYLES } from './build.js';
 import { TEX, texThumb, texInfo } from './textures.js';
 import { h, $, $$, toast, modal, confirmBox } from './dom.js';
 import { icon } from './icons.js';
@@ -93,7 +93,7 @@ export function initUI() {
 }
 
 function toolKeyFor(name) {
-  if (name === 'opening') return T.opts.opening && OPENINGS[T.opts.opening]?.kind === 'window' ? 'window' : 'door';
+  if (name === 'opening') return T.opts.opening && (OPENINGS[T.opts.opening] || S.data.opendefs?.[T.opts.opening])?.kind === 'window' ? 'window' : 'door';
   if (name === 'place') return U.buildTool === 'stairs' ? 'stairs' : 'none';
   return name;
 }
@@ -217,8 +217,8 @@ function buildToolbar() {
 
 export function pickBuildTool(id) {
   U.buildTool = id;
-  if (id === 'door') { if (OPENINGS[T.opts.opening]?.kind !== 'door') T.opts.opening = 'porta'; setTool('opening'); }
-  else if (id === 'window') { if (OPENINGS[T.opts.opening]?.kind !== 'window') T.opts.opening = 'janela'; setTool('opening'); }
+  if (id === 'door') { if ((OPENINGS[T.opts.opening] || S.data.opendefs?.[T.opts.opening])?.kind !== 'door') T.opts.opening = 'porta'; setTool('opening'); }
+  else if (id === 'window') { if ((OPENINGS[T.opts.opening] || S.data.opendefs?.[T.opts.opening])?.kind !== 'window') T.opts.opening = 'janela'; setTool('opening'); }
   else if (id === 'stairs') { setTool('select'); }
   else setTool(id);
   $$('#toolbar .tool').forEach((b) => { b.classList.toggle('on', b.dataset.tool === id); b.setAttribute('aria-pressed', b.dataset.tool === id); });
@@ -282,13 +282,30 @@ function renderPanel() {
   } else if (t === 'door' || t === 'window') {
     const kind = t === 'door' ? 'door' : 'window';
     p.append(title(t === 'door' ? 'Portas' : 'Janelas', h('span', { class: 'muted' }, ' — passe o mouse sobre uma parede e clique. Depois clique na abertura para mudar medidas e cores.')));
-    p.append(h('div', { class: 'items' }, ...Object.entries(OPENINGS).filter(([, d]) => d.kind === kind).map(([id, d]) => {
+    const openCard = (id, d, custom) => {
       const sz = openingSize(id);
-      return h('button', { class: 'item' + (T.opts.opening === id ? ' on' : ''), onclick: () => { T.opts.opening = id; setTool('opening'); renderPanel(); } },
-        h('div', { class: 'ithumb emoji' }, icon(OPEN_ICON[id] || (d.kind === 'window' ? 'window' : 'door'), 34)), h('div', { class: 'iname' }, d.name), h('div', { class: 'isize' }, `${Math.round(sz.w * 100)} × ${Math.round(sz.h * 100)} cm`));
-    })));
+      const del = custom ? h('span', { class: 'idel', role: 'button', tabindex: 0, title: 'Apagar', 'aria-label': 'Apagar', onclick: async (e) => {
+        e.stopPropagation();
+        if (!(await confirmBox(kind === 'door' ? 'Apagar esta porta? As que já estão na casa continuam.' : 'Apagar esta janela? As que já estão na casa continuam.'))) return;
+        // as já colocadas viram porta/janela comum do mesmo tamanho (também evita que um id reaproveitado as troque)
+        edit((dd) => {
+          if (dd.opendefs) delete dd.opendefs[id];
+          for (const lv of dd.levels) for (const w of lv.walls) for (const o of w.openings || []) if (o.type === id) { o.type = kind === 'door' ? 'porta' : 'janela'; o.colors = { a: o.colors?.a || '#f4f4f4', b: o.colors?.b || '#8a6340' }; }
+        });
+        if (T.opts.opening === id) T.opts.opening = kind === 'door' ? 'porta' : 'janela';
+        renderPanel();
+      } }, icon('trash', 12)) : null;
+      return h('button', { class: 'item' + (T.opts.opening === id ? ' on' : ''), title: d.name, onclick: () => { T.opts.opening = id; setTool('opening'); renderPanel(); } },
+        h('div', { class: 'ithumb emoji' }, icon(OPEN_ICON[id] || (d.kind === 'window' ? 'window' : 'door'), 34)), h('div', { class: 'iname' }, d.name), h('div', { class: 'isize' }, `${Math.round(sz.w * 100)} × ${Math.round(sz.h * 100)} cm`), del);
+    };
+    p.append(h('div', { class: 'items' }, ...Object.entries(OPENINGS).filter(([, d]) => d.kind === kind).map(([id, d]) => openCard(id, d, false))));
+    const mine = Object.entries(S.data.opendefs || {}).filter(([, d]) => d.kind === kind);
+    if (mine.length) {
+      p.append(h('div', { class: 'sub' }, kind === 'door' ? 'Minhas portas' : 'Minhas janelas'),
+        h('div', { class: 'items' }, ...mine.map(([id, d]) => openCard(id, d, true))));
+    }
     // medidas antes de colocar (valem para o tipo escolhido)
-    const cur = OPENINGS[T.opts.opening];
+    const cur = (OPENINGS[T.opts.opening] || S.data.opendefs?.[T.opts.opening]);
     if (cur?.kind === kind) {
       const type = T.opts.opening;
       const custom = T.opts.openSize[type] || {};
@@ -580,7 +597,7 @@ export function renderProps(sel) {
     const f = findWall(sel.id);
     const o = f?.wall.openings.find((x) => x.id === sel.oid);
     if (!o) return renderProps(null);
-    const def = OPENINGS[o.type];
+    const def = openingDef(o.type);
     const len = wallLen(f.wall);
     const upd = (fn) => edit((d) => fn(d.levels[f.level].walls.find((x) => x.id === f.wall.id).openings.find((x) => x.id === o.id)));
     const maxH = (f.wall.h || LEVEL_H + BASE) - BASE;
@@ -590,8 +607,10 @@ export function renderProps(sel) {
     p.append(measure('Altura', o.h, 0.2, maxH - (o.sill || 0), (v) => upd((x) => { x.h = v; })));
     if (def.kind === 'window') p.append(measure('Peitoril (do piso)', o.sill || 0, 0, Math.max(0, maxH - o.h), (v) => upd((x) => { x.sill = v; })));
     p.append(measure('Distância do início da parede', o.t - o.w / 2, 0.05, Math.max(0.05, len - o.w - 0.05), (v) => upd((x) => { x.t = v + x.w / 2; })));
-    p.append(colorRow('Batente/caixilho', o.colors?.a, (c) => { upd((x) => { x.colors = { ...x.colors, a: c }; }); renderProps(sel); }));
-    if (def.kind === 'door' && !def.empty) p.append(colorRow('Folha da porta', o.colors?.b, (c) => { upd((x) => { x.colors = { ...x.colors, b: c }; }); renderProps(sel); }));
+    if (def.parts?.length) {
+      for (const [k, label] of [['a', 'Cor 1'], ['b', 'Cor 2'], ['c', 'Cor 3']]) p.append(colorRow(label, o.colors?.[k] || def.colors?.[k], (c) => { upd((x) => { x.colors = { ...x.colors, [k]: c }; }); renderProps(sel); }));
+    } else p.append(colorRow('Batente/caixilho', o.colors?.a, (c) => { upd((x) => { x.colors = { ...x.colors, a: c }; }); renderProps(sel); }));
+    if (!def.parts?.length && def.kind === 'door' && !def.empty) p.append(colorRow('Folha da porta', o.colors?.b, (c) => { upd((x) => { x.colors = { ...x.colors, b: c }; }); renderProps(sel); }));
     p.append(h('div', { class: 'muted small' }, 'Arraste a abertura com o mouse para deslizar pela parede.'));
     p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, icon('trash', 16), 'Remover'));
   } else if (sel.kind === 'roof') {

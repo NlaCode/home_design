@@ -334,3 +334,26 @@ body.cam-grabbing #stage canvas { cursor: grabbing; }
 .matsw:hover { border-color: var(--blue-2); }
 .matsw.on { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
 .matsw-none { width: 100%; height: 100%; background: linear-gradient(135deg, transparent 46%, var(--danger) 47% 53%, transparent 54%), var(--panel-solid); }
+
+/* ---------- foto: aviso de recorte e análise por IA ---------- */
+.cut-warn { background: var(--panel-solid); border: 1px solid var(--line); border-left: 4px solid var(--blue-2); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.cut-warn .cw-msg { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; }
+.cut-warn .cw-msg .ic { margin-top: 1px; color: var(--blue); }
+.cut-warn.flash { animation: cwflash 1.2s ease-out; }
+@keyframes cwflash { from { background: var(--blue-soft); } to { background: var(--panel-solid); } }
+.kind .ic { color: var(--blue); }
+.an-step .an-btn { gap: 8px; }
+.an-scene { font-size: 13px; line-height: 1.35; padding: 2px 2px 0; }
+.an-list { display: flex; flex-direction: column; gap: 6px; }
+.an-card { text-align: left; border: 2px solid var(--line); background: var(--panel-solid); color: var(--ink); border-radius: var(--r-md); padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.an-card:hover { border-color: var(--blue-2); }
+.an-card.on { border-color: var(--blue); background: var(--blue-soft); }
+.an-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.an-cm { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.an-dots { display: flex; gap: 5px; align-items: center; }
+.an-mode { margin-left: auto; font-size: 11.5px; font-weight: 800; color: var(--blue); }
+.sw.sm { width: 16px; height: 16px; border-radius: 5px; }
+.an-crop { justify-content: space-between; }
+.btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.btn:disabled:hover { border-color: var(--line); color: var(--ink); }
+.btn.primary:disabled:hover { color: #fff; border-color: transparent; }

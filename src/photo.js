@@ -7,19 +7,29 @@ import { ITEMS, ITEM_MAP } from './catalog.js';
 import { buildCustom } from './objects.js';
 import { bus } from './bus.js';
 import { uid, loadImage, readFileAsDataURL, clamp, BASE, LEVEL_H } from './util.js';
-import { toCanvas, removeBackgroundAuto, dominantColors, traceContour, heightMap, canvasToDataURL, centerSquare, aiRemoveBackground, aiDepth, hasAlpha, cloneCanvas } from './imaging.js';
-import { aiModelObject, aiFloorPlan, getKey, setKey } from './ai.js';
+import { toCanvas, removeBackgroundAuto, dominantColors, traceContour, heightMap, canvasToDataURL, centerSquare, aiRemoveBackground, aiDepth, hasAlpha, cloneCanvas, maskStats } from './imaging.js';
+import { aiModelObject, aiFloorPlan, aiAnalyzePhoto, aiBlocked, getKey, setKey } from './ai.js';
 import { TEX, invalidateTexture } from './textures.js';
+import { addOpeningDef } from './build.js';
+import { T } from './tools.js';
+import { icon } from './icons.js';
+
+// Modos que usam o recorte (P.cut): são os que o aviso de "recorte ruim" vale
+const CUT_KINDS = ['cutout', 'relief', 'box', 'rug', 'template'];
+// modo sugerido pela IA -> modo da janela
+const MODE_MAP = { ai: 'ai', opening: 'opening', cutout: 'cutout', panel: 'panel', textura: 'texture', template: 'template', tapete: 'rug' };
+const HEX = /^#[0-9a-f]{6}$/i;
 
 const KINDS = [
-  { id: 'cutout', icon: '✂️', name: 'Recorte 3D', desc: 'A silhueta da foto vira um objeto com espessura. Ótimo para plantas, luminárias, decoração.' },
-  { id: 'relief', icon: '🫧', name: 'Volume 3D', desc: 'Dá volume à foto: inflar a silhueta, usar a luz da imagem ou IA de profundidade.' },
-  { id: 'template', icon: '🛋️', name: 'Móvel do catálogo', desc: 'Escolha um móvel base; ele recebe as cores e o tecido da sua foto.' },
-  { id: 'box', icon: '📦', name: 'Bloco com foto', desc: 'Caixa com a foto na frente: armários, geladeiras, estantes, eletrodomésticos.' },
-  { id: 'panel', icon: '🖼️', name: 'Quadro / Painel', desc: 'Foto emoldurada para pendurar na parede (quadros, pôsteres, TVs).' },
-  { id: 'rug', icon: '🟫', name: 'Tapete', desc: 'A foto vira um tapete no chão.' },
-  { id: 'ai', icon: '✨', name: 'Modelar com IA', desc: 'O Claude analisa a foto (ou um texto) e monta o objeto em 3D peça por peça.' },
-  { id: 'texture', icon: '🧱', name: 'Textura', desc: 'Usa a foto como revestimento de parede, piso ou telhado.' },
+  { id: 'opening', ic: 'doorClosed', icon: '', name: 'Porta / Janela', desc: 'Modela a porta ou a janela da foto e a coloca no seu catálogo de portas/janelas, para você posicionar em qualquer parede.' },
+  { id: 'cutout', ic: 'scissors', icon: '', name: 'Recorte 3D', desc: 'A silhueta da foto vira um objeto com espessura. Ótimo para plantas, luminárias, decoração.' },
+  { id: 'relief', ic: 'relief', icon: '', name: 'Volume 3D', desc: 'Dá volume à foto: inflar a silhueta, usar a luz da imagem ou IA de profundidade.' },
+  { id: 'template', ic: 'buy', icon: '', name: 'Móvel do catálogo', desc: 'Escolha um móvel base; ele recebe as cores e o tecido da sua foto.' },
+  { id: 'box', ic: 'box', icon: '', name: 'Bloco com foto', desc: 'Caixa com a foto na frente: armários, geladeiras, estantes, eletrodomésticos.' },
+  { id: 'panel', ic: 'decor', icon: '', name: 'Quadro / Painel', desc: 'Foto emoldurada para pendurar na parede (quadros, pôsteres, TVs).' },
+  { id: 'rug', ic: 'floor', icon: '', name: 'Tapete', desc: 'A foto vira um tapete no chão.' },
+  { id: 'ai', ic: 'sparkles', icon: '', name: 'Modelar com IA', desc: 'O Claude analisa a foto (ou um texto) e monta o objeto em 3D peça por peça.' },
+  { id: 'texture', ic: 'wall', icon: '', name: 'Textura', desc: 'Usa a foto como revestimento de parede, piso ou telhado.' },
 ];
 
 let P = null;
@@ -33,7 +43,12 @@ export function openPhotoModal(initialFile) {
     w: 1, h: 1, d: 0.25, lock: true, wall: false, elev: 1.2, template: 'sofa3', useTex: true, texRepeat: 2,
     reliefMode: 'inflate', boxAll: false, frame: true, texKind: 'wall', texSize: 1, ai: null, text: '', colors: null,
     cutAsset: null, srcAsset: null, depthFn: null,
+    // análise por IA: crop = recorte da foto no item escolhido (null = foto inteira); origAsset = asset da foto inteira
+    crop: null, origAsset: null, analysis: null, sel: -1, alvo: '', mask: null,
+    // porta/janela: openKind 'door' | 'window'; sill = peitoril em metros; openSet = medidas já definidas pela IA/usuário
+    openKind: 'door', sill: 0, openSet: false,
   };
+  const work = () => P.crop || P.src; // imagem usada daqui em diante (recorte do item, ou a foto inteira)
   const body = h('div', { class: 'photo-grid' });
   const m = modal('Criar objeto a partir de foto', body, { cls: 'wide', sticky: true, onClose: cleanup });
   P.modal = m;
@@ -43,7 +58,7 @@ export function openPhotoModal(initialFile) {
   const fileIn = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
   const camIn = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: { display: 'none' } });
   const drop = h('div', { class: 'dropzone' },
-    h('div', { class: 'dz-icon' }, '🖼️'),
+    h('div', { class: 'dz-icon' }, icon('photo', 30)),
     h('div', {}, h('b', {}, 'Arraste uma foto aqui'), ' ou ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); fileIn.click(); } }, 'escolha um arquivo')),
     h('div', { class: 'muted' }, 'Também funciona colar (Ctrl+V) · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); camIn.click(); } }, 'usar câmera')));
   fileIn.onchange = () => fileIn.files[0] && loadFile(fileIn.files[0]);
@@ -59,22 +74,25 @@ export function openPhotoModal(initialFile) {
     ...[['keep', 'Manter fundo'], ['auto', 'Remover fundo'], ['ai', 'Remover com IA']].map(([v, t]) => h('button', { 'data-v': v, onclick: () => { P.bg = v; refreshBg(); } }, t)));
   const tolIn = h('input', { type: 'range', min: 5, max: 120, value: P.tol, oninput: (e) => { P.tol = +e.target.value; clearTimeout(P.tolT); P.tolT = setTimeout(refreshBg, 120); } });
   const cleanIn = h('input', { type: 'checkbox', checked: true, onchange: (e) => { P.clean = e.target.checked; refreshBg(); } });
+  const warnBox = h('div', { class: 'cut-warn', role: 'status', tabindex: '-1', style: { display: 'none' } });
   const bgBox = h('div', { class: 'step', style: { display: 'none' } },
     h('h4', {}, '2 · Fundo'), bgSel,
     h('div', { class: 'row tolrow' }, h('span', { class: 'muted' }, 'Tolerância'), tolIn, h('label', { class: 'chk' }, cleanIn, 'limpar sobras')),
     h('div', { class: 'checker' }, prevCv),
+    warnBox,
     h('div', { class: 'swatches', id: 'pcolors' }));
 
   left.append(h('div', { class: 'step' }, h('h4', {}, '1 · Foto'), drop, fileIn, camIn,
     h('details', { class: 'textonly' }, h('summary', {}, 'Sem foto? Descreva o objeto para a IA'),
       h('textarea', { rows: 2, placeholder: 'Ex.: poltrona de veludo verde-musgo com pés de madeira palito', oninput: (e) => { P.text = e.target.value; } }),
-      h('button', { class: 'btn', onclick: () => { P.kind = 'ai'; renderKinds(); renderOpts(); } }, '✨ Usar descrição com IA'))), bgBox);
+      h('button', { class: 'btn', onclick: () => { P.kind = 'ai'; renderKinds(); renderOpts(); } }, icon('sparkles', 16), 'Usar descrição com IA'))), bgBox);
 
   // ---- coluna central (tipo + opções) ----
   const mid = h('div', { class: 'photo-mid' });
   const kindsEl = h('div', { class: 'kinds' });
   const optsEl = h('div', { class: 'opts' });
-  mid.append(h('div', { class: 'step' }, h('h4', {}, '3 · O que criar?'), kindsEl), h('div', { class: 'step' }, h('h4', {}, '4 · Ajustes'), optsEl));
+  const anBox = h('div', { class: 'step an-step', style: { display: 'none' } });
+  mid.append(anBox, h('div', { class: 'step' }, h('h4', {}, '3 · O que criar?'), kindsEl), h('div', { class: 'step' }, h('h4', {}, '4 · Ajustes'), optsEl));
 
   // ---- coluna direita (preview 3D) ----
   const right = h('div', { class: 'photo-right' });
@@ -107,17 +125,19 @@ export function openPhotoModal(initialFile) {
   anim();
 
   function renderKinds() {
+    // o recorte do fundo só interessa aos modos que usam a silhueta
+    bgBox.style.display = CUT_KINDS.includes(P.kind) ? '' : 'none';
     kindsEl.innerHTML = '';
     for (const k of KINDS) {
-      kindsEl.append(h('button', { class: 'kind' + (P.kind === k.id ? ' on' : ''), title: k.desc, onclick: () => { P.kind = k.id; applyKindDefaults(); renderKinds(); renderOpts(); refreshPreview(); } },
-        h('span', { class: 'ki' }, k.icon), h('span', { class: 'kn' }, k.name)));
+      kindsEl.append(h('button', { class: 'kind' + (P.kind === k.id ? ' on' : ''), title: k.desc, 'aria-pressed': String(P.kind === k.id), onclick: () => { P.kind = k.id; applyKindDefaults(); renderKinds(); renderOpts(); refreshPreview(); renderAnalysis(); renderWarn(['cutout', 'relief'].includes(k.id)); } },
+        h('span', { class: 'ki' }, k.ic ? icon(k.ic, 26) : k.icon), h('span', { class: 'kn' }, k.name)));
     }
     const k = KINDS.find((x) => x.id === P.kind);
     kindsEl.append(h('div', { class: 'kdesc' }, k.desc));
   }
 
   function num(label, key, step = 1, scale = 100, after) {
-    const inp = h('input', { type: 'number', step, value: Math.round(P[key] * scale * 10) / 10, onchange: (e) => { const v = Math.max(0.01, +e.target.value / scale); setDim(key, v); after?.(); renderOpts(); refreshPreview(); } });
+    const inp = h('input', { type: 'number', step, value: Math.round(P[key] * scale * 10) / 10, onchange: (e) => { const v = Math.max(key === 'sill' ? 0 : 0.01, +e.target.value / scale); if (P.kind === 'opening') P.openSet = true; setDim(key, v); after?.(); renderOpts(); refreshPreview(); } });
     return h('label', { class: 'field' }, h('span', {}, label), inp);
   }
   function setDim(key, v) {
@@ -133,7 +153,18 @@ export function openPhotoModal(initialFile) {
     optsEl.innerHTML = '';
     const k = P.kind;
     optsEl.append(h('label', { class: 'field wide' }, h('span', {}, 'Nome'), h('input', { value: P.name, oninput: (e) => (P.name = e.target.value) })));
-    if (k !== 'texture') {
+    if (k === 'opening') {
+      optsEl.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo de abertura' }, ...[['door', 'Porta'], ['window', 'Janela']].map(([v, t]) =>
+        h('button', { class: P.openKind === v ? 'on' : '', 'aria-pressed': String(P.openKind === v), onclick: () => { P.openKind = v; if (!P.openSet) openDefaults(); renderOpts(); refreshPreview(); } }, t))));
+      optsEl.append(h('div', { class: 'row wrap' }, num('Largura (cm)', 'w'), num('Altura (cm)', 'h'), P.openKind === 'window' ? num('Peitoril (cm)', 'sill') : null));
+      optsEl.append(h('div', { class: 'muted small' }, 'A porta/janela vai para "Minhas portas" ou "Minhas janelas" em Construir; o modelo se ajusta a estas medidas.'));
+      optsEl.append(...keyField());
+      optsEl.append(h('label', { class: 'field wide' }, h('span', {}, 'Descrição extra (opcional)'), h('textarea', { rows: 2, value: P.text, oninput: (e) => (P.text = e.target.value) })));
+      if (P.alvo) optsEl.append(h('div', { class: 'muted small' }, 'Item escolhido: ', h('b', {}, P.alvo.split(' — ')[0])));
+      optsEl.append(h('button', { class: 'btn primary', disabled: !!aiBlocked(), onclick: runAI }, icon('sparkles', 16), P.ai ? 'Modelar de novo com IA' : 'Modelar com IA'));
+      if (P.ai) optsEl.append(h('div', { class: 'muted small' }, `${P.ai.parts.length} peças geradas.`));
+    }
+    if (k !== 'texture' && k !== 'opening') {
       const dims = h('div', { class: 'row wrap' }, num('Largura (cm)', 'w'), k === 'rug' ? num('Comprimento (cm)', 'd') : num('Altura (cm)', 'h'), k !== 'rug' ? num(k === 'panel' ? 'Espessura (cm)' : 'Profundidade (cm)', 'd') : null);
       optsEl.append(dims);
       if (['cutout', 'relief', 'panel', 'rug'].includes(k)) optsEl.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: P.lock, onchange: (e) => (P.lock = e.target.checked) }), 'manter proporção da foto'));
@@ -160,22 +191,39 @@ export function openPhotoModal(initialFile) {
       optsEl.append(h('div', { class: 'muted small' }, 'Dica: fotografe de frente um pedaço do revestimento (azulejo, tijolo, madeira).'));
     }
     if (k === 'ai') {
-      const keyIn = h('input', { type: 'password', value: getKey(), placeholder: 'sk-ant-...', onchange: (e) => setKey(e.target.value) });
-      optsEl.append(h('label', { class: 'field wide' }, h('span', {}, 'Chave da API do Claude'), keyIn));
-      optsEl.append(h('div', { class: 'muted small' }, 'A chave fica salva só neste navegador e é enviada apenas para a API da Anthropic. Crie em console.anthropic.com.'));
+      optsEl.append(...keyField());
       optsEl.append(h('label', { class: 'field wide' }, h('span', {}, 'Descrição extra (opcional)'), h('textarea', { rows: 2, value: P.text, oninput: (e) => (P.text = e.target.value) })));
-      optsEl.append(h('button', { class: 'btn primary', onclick: runAI }, P.ai ? '✨ Gerar de novo' : '✨ Gerar modelo 3D com IA'));
+      if (P.alvo) optsEl.append(h('div', { class: 'muted small' }, 'Item escolhido: ', h('b', {}, P.alvo.split(' — ')[0])));
+      optsEl.append(h('button', { class: 'btn primary', disabled: !!aiBlocked(), onclick: runAI }, icon('sparkles', 16), P.ai ? 'Gerar de novo' : 'Modelar com IA'));
+      optsEl.append(h('div', { class: 'muted small' }, 'A IA monta o objeto com até ~140 peças (repetições como vidros e ripas contam como uma só).'));
       if (P.ai) optsEl.append(h('div', { class: 'muted small' }, `${P.ai.parts.length} peças geradas.`));
     }
     // cores
     if (P.colors && k !== 'texture') {
-      const lbl = k === 'template' ? (ITEM_MAP[P.template]?.slots || []) : k === 'ai' ? ['Material 1', 'Material 2', 'Material 3'] : ['Tom da foto', 'Laterais/moldura'];
+      const lbl = k === 'template' ? (ITEM_MAP[P.template]?.slots || []) : k === 'ai' || k === 'opening' ? ['Material 1', 'Material 2', 'Material 3'] : ['Tom da foto', 'Laterais/moldura'];
       const row = h('div', { class: 'row wrap' });
       ['a', 'b', 'c'].slice(0, Math.max(1, lbl.length)).forEach((s, i) => {
         row.append(h('label', { class: 'field colorf' }, h('span', {}, lbl[i] || s), h('input', { type: 'color', value: P.colors[s], oninput: (e) => { P.colors[s] = e.target.value; refreshPreview(); } })));
       });
       optsEl.append(h('div', { class: 'muted small' }, 'Cores (detectadas na foto — ajuste à vontade):'), row);
     }
+  }
+
+  // medidas padrão de porta/janela (m) enquanto o usuário/IA não definiu as suas
+  function openDefaults() {
+    if (P.openKind === 'window') { P.w = 1.2; P.h = 1.2; P.sill = 1.0; } else { P.w = 0.9; P.h = 2.1; P.sill = 0; }
+    P.d = 0.15;
+  }
+
+  // campo da chave da API (reaproveita getKey/setKey); só aparece quando falta a chave
+  function keyField(fromAnalysis = false) {
+    if (window.CASASIM_ONLINE || window.CasaSim?.fakeAI) return [];
+    if (fromAnalysis && (P.kind === 'ai' || P.kind === 'opening')) return []; // o painel de ajustes já mostra o campo
+    const keyIn = h('input', { type: 'password', value: getKey(), placeholder: 'sk-ant-...', onchange: (e) => { setKey(e.target.value); renderOpts(); renderAnalysis(); renderWarn(); } });
+    return [
+      h('label', { class: 'field wide' }, h('span', {}, 'Chave da API do Claude'), keyIn),
+      h('div', { class: 'muted small' }, 'A chave fica salva só neste navegador e é enviada apenas para a API da Anthropic. Crie em console.anthropic.com.'),
+    ];
   }
 
   function applyKindDefaults() {
@@ -185,6 +233,7 @@ export function openPhotoModal(initialFile) {
     if (P.kind === 'panel') { P.wall = true; P.elev = 1.2; P.h = 0.7; P.w = 0.7 * asp; P.d = 0.04; }
     if (P.kind === 'rug') { P.wall = false; P.w = 2; P.d = 2 / asp; }
     if (P.kind === 'box') { P.d = Math.max(P.d, 0.4); }
+    if (P.kind === 'opening' && !P.openSet) openDefaults();
     if (P.kind === 'template') { const b = ITEM_MAP[P.template]; P.w = b.w; P.h = b.h; P.d = b.d; }
     if (P.colors && P.kind !== 'ai' && P.kind !== 'template' && ['cutout', 'relief', 'box', 'panel', 'rug'].includes(P.kind)) P.colors = { a: '#ffffff', b: P.dom[0], c: P.dom[1] };
     if (P.kind === 'template' && P.dom) P.colors = { a: P.useTex ? '#ffffff' : P.dom[0], b: P.dom[1], c: P.dom[2] };
@@ -195,7 +244,8 @@ export function openPhotoModal(initialFile) {
       const url = await readFileAsDataURL(f);
       const img = await loadImage(url);
       P.src = toCanvas(img, 1024);
-      P.srcAsset = tmpAsset(canvasToDataURL(P.src, 1024));
+      P.srcAsset = P.origAsset = tmpAsset(canvasToDataURL(P.src, 1024));
+      P.crop = null; P.analysis = null; P.sel = -1; P.alvo = ''; P.openSet = false;
       P.name = (f.name || 'Meu objeto').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').slice(0, 40) || 'Meu objeto';
       bgBox.style.display = '';
       drop.classList.add('has');
@@ -206,20 +256,23 @@ export function openPhotoModal(initialFile) {
       applyKindDefaults();
       renderOpts();
       refreshPreview();
+      renderAnalysis();
     } catch (e) { toast('Não consegui abrir esta imagem.', 'error'); console.error(e); }
   }
 
   async function refreshBg() {
     [...bgSel.children].forEach((b) => b.classList.toggle('on', b.dataset.v === P.bg));
     if (!P.src) return;
-    if (P.bg === 'keep') P.cut = cloneCanvas(P.src);
-    else if (P.bg === 'auto') P.cut = removeBackgroundAuto(P.src, P.tol, P.clean);
+    const src = work();
+    if (P.bg === 'keep') P.cut = cloneCanvas(src);
+    else if (P.bg === 'auto') P.cut = removeBackgroundAuto(src, P.tol, P.clean);
     else {
       const b = busy('Removendo fundo com IA…');
-      try { P.cut = await aiRemoveBackground(P.src.toDataURL('image/png'), (m) => b.set(m)); }
-      catch (e) { console.error(e); toast('A remoção por IA não está disponível agora (precisa de internet). Usando o modo automático.', 'warn', 5000); P.bg = 'auto'; P.cut = removeBackgroundAuto(P.src, P.tol, P.clean); [...bgSel.children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'auto')); }
+      try { P.cut = await aiRemoveBackground(src.toDataURL('image/png'), (m) => b.set(m)); }
+      catch (e) { console.error(e); toast('A remoção por IA não está disponível agora (precisa de internet). Usando o modo automático.', 'warn', 5000); P.bg = 'auto'; P.cut = removeBackgroundAuto(src, P.tol, P.clean); [...bgSel.children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'auto')); }
       b.done();
     }
+    P.mask = P.bg === 'keep' ? null : maskStats(P.cut);
     P.cutAsset = tmpAsset(canvasToDataURL(P.cut, 768));
     P.dom = dominantColors(P.cut, 3);
     const pc = $('#pcolors', body);
@@ -236,6 +289,7 @@ export function openPhotoModal(initialFile) {
     tolIn.parentElement.style.display = P.bg === 'auto' ? '' : 'none';
     renderOpts();
     refreshPreview();
+    renderWarn();
   }
 
   async function runDepth() {
@@ -246,17 +300,140 @@ export function openPhotoModal(initialFile) {
     b.done();
   }
 
+  // ---- aviso de recorte ruim (foto de ambiente inteiro, fundo comido, farelos) ----
+  function renderWarn(nudge = false) {
+    const bad = P.src && P.mask?.bad && P.bg !== 'keep' && CUT_KINDS.includes(P.kind);
+    warnBox.style.display = bad ? '' : 'none';
+    warnBox.innerHTML = '';
+    if (!bad) return;
+    const why = aiBlocked();
+    const msg = P.crop ? 'O recorte automático não separou bem este item do fundo.'
+      : P.mask.why === 'quase tudo' ? 'O fundo não foi separado — a foto parece ser de um ambiente inteiro, não de um objeto solto.'
+        : 'Esta foto parece ser de um ambiente inteiro, não de um objeto solto — o recorte não funciona bem aqui.';
+    warnBox.append(
+      h('div', { class: 'cw-msg' }, icon('info', 16), h('span', {}, msg)),
+      h('div', { class: 'row wrap' },
+        h('button', { class: 'btn mini primary', disabled: !!why, title: why || undefined, onclick: runAnalysis }, icon('sparkles', 14), 'Analisar foto com IA'),
+        h('button', { class: 'btn mini', onclick: () => { P.bg = 'keep'; refreshBg(); } }, 'Manter fundo')),
+      ...(why ? [h('div', { class: 'muted small' }, why)] : []));
+    if (nudge) {
+      warnBox.classList.remove('flash'); void warnBox.offsetWidth; warnBox.classList.add('flash');
+      warnBox.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
+  // ---- análise da foto com IA ----
+  function renderAnalysis() {
+    anBox.innerHTML = '';
+    anBox.style.display = P.src ? '' : 'none';
+    if (!P.src) return;
+    const why = aiBlocked();
+    anBox.append(
+      h('button', { class: 'btn primary big an-btn', disabled: !!why, onclick: runAnalysis }, icon('sparkles', 18), 'Analisar foto com IA'),
+      h('div', { class: 'muted small' }, why || 'O Claude olha a foto, lista o que há nela e diz o que vale recriar. Escolha um item e ele já vai para o modo certo.'),
+      ...keyField(true));
+    if (P.analysis) {
+      const { cena, itens } = P.analysis;
+      if (cena) anBox.append(h('div', { class: 'an-scene' }, cena));
+      if (!itens.length) anBox.append(h('div', { class: 'muted small' }, 'A IA não achou nada para recriar nesta foto.'));
+      const list = h('div', { class: 'an-list', role: 'group', 'aria-label': 'Itens encontrados na foto' });
+      itens.forEach((it, i) => {
+        const cm = [it.larguraCm, it.alturaCm, it.profundidadeCm].map((v) => Math.round(+v || 0));
+        list.append(h('button', { class: 'an-card' + (P.sel === i ? ' on' : ''), 'aria-pressed': String(P.sel === i), onclick: () => pickItem(i) },
+          h('div', { class: 'an-top' }, h('b', {}, it.nome), h('span', { class: 'an-cm' }, `${cm[0]} × ${cm[1]} × ${cm[2]} cm`)),
+          h('div', { class: 'an-dots' }, ...(it.cores || []).filter((c) => HEX.test(c)).slice(0, 3).map((c) => h('span', { class: 'sw sm', style: { background: c }, title: c })),
+            h('span', { class: 'an-mode' }, (KINDS.find((k) => k.id === MODE_MAP[it.modo]) || {}).name || '')),
+          it.porque ? h('div', { class: 'muted small' }, it.porque) : null));
+      });
+      anBox.append(list);
+    }
+    if (P.crop) anBox.append(h('div', { class: 'row wrap an-crop' },
+      h('span', { class: 'muted small' }, 'Usando só o item escolhido.'),
+      h('button', { class: 'btn mini', onclick: useWhole }, 'Usar a foto inteira')));
+  }
+
+  async function runAnalysis() {
+    if (!P.src) return;
+    const why = aiBlocked();
+    if (why) { toast(why, 'warn', 4500); return; }
+    const b = busy('O Claude está olhando a foto…');
+    try {
+      const imageB64 = cloneCanvas(P.src, 1024).toDataURL('image/jpeg', 0.88).split(',')[1];
+      const r = await aiAnalyzePhoto({ imageB64, mediaType: 'image/jpeg' });
+      P.analysis = { cena: r.cena || '', itens: Array.isArray(r.itens) ? r.itens : [] };
+      P.sel = -1;
+      if (!P.analysis.itens.length) toast('A IA não achou itens claros nesta foto.', 'warn');
+    } catch (e) { console.error(e); toast(e.message || 'Falha ao analisar a foto.', 'error', 6000); }
+    b.done();
+    renderAnalysis();
+  }
+
+  async function setWork(crop) {
+    P.crop = crop;
+    P.srcAsset = crop ? tmpAsset(canvasToDataURL(crop, 1024)) : P.origAsset;
+    P.ai = null; P.depthFn = null; P._sqAsset = null;
+    await refreshBg();
+  }
+
+  async function pickItem(i) {
+    const it = P.analysis?.itens[i];
+    if (!it) return;
+    P.sel = i;
+    // recorte da foto no item, com ~6% de folga em cada lado, dentro da imagem
+    const bx = it.caixa || {};
+    let x0 = clamp(Math.min(+bx.x0, +bx.x1) || 0, 0, 1), x1 = clamp(Math.max(+bx.x0, +bx.x1) || 1, 0, 1);
+    let y0 = clamp(Math.min(+bx.y0, +bx.y1) || 0, 0, 1), y1 = clamp(Math.max(+bx.y0, +bx.y1) || 1, 0, 1);
+    const padX = (x1 - x0) * 0.06, padY = (y1 - y0) * 0.06;
+    x0 = clamp(x0 - padX, 0, 1); x1 = clamp(x1 + padX, 0, 1); y0 = clamp(y0 - padY, 0, 1); y1 = clamp(y1 + padY, 0, 1);
+    let crop = null;
+    if ((x1 - x0) > 0.03 && (y1 - y0) > 0.03 && (x1 - x0) * (y1 - y0) < 0.95) {
+      const sx = Math.round(x0 * P.src.width), sy = Math.round(y0 * P.src.height);
+      const sw = Math.max(8, Math.round((x1 - x0) * P.src.width)), sh = Math.max(8, Math.round((y1 - y0) * P.src.height));
+      crop = document.createElement('canvas');
+      crop.width = sw; crop.height = sh;
+      crop.getContext('2d').drawImage(P.src, sx, sy, sw, sh, 0, 0, sw, sh);
+    }
+    P.kind = MODE_MAP[it.modo] || 'ai';
+    P.openKind = it.tipo === 'janela' ? 'window' : 'door';
+    await setWork(crop);
+    // agora os dados do item valem sobre os padrões do modo
+    const m = (v, d) => (isFinite(+v) && +v > 0 ? Math.max(0.02, +v / 100) : d);
+    P.name = (it.nome || P.name).slice(0, 40);
+    P.w = m(it.larguraCm, P.w); P.h = m(it.alturaCm, P.h); P.d = m(it.profundidadeCm, P.d);
+    if (P.kind === 'rug') P.d = m(it.profundidadeCm, P.d);
+    P.openSet = true;
+    P.sill = P.openKind === 'window' ? 0.9 : 0;
+    const cs = (it.cores || []).filter((c) => HEX.test(c));
+    if (cs.length) P.colors = { a: cs[0], b: cs[1] || cs[0], c: cs[2] || cs[1] || cs[0] };
+    P.alvo = `${it.nome} — ${it.descricao || ''}`.replace(/ — $/, '');
+    renderKinds(); renderOpts(); renderAnalysis(); refreshPreview(); renderWarn();
+  }
+
+  async function useWhole() {
+    P.sel = -1; P.alvo = ''; P.openSet = false;
+    await setWork(null);
+    applyKindDefaults(); renderOpts(); renderAnalysis(); refreshPreview();
+  }
+
   async function runAI() {
-    if (!getKey()) { toast('Cole sua chave da API do Claude primeiro.', 'warn'); return; }
+    const why = aiBlocked();
+    if (why) { toast(why, 'warn'); return; }
     if (!P.src && !P.text) { toast('Envie uma foto ou escreva uma descrição.', 'warn'); return; }
-    const b = busy('O Claude está analisando e modelando seu objeto… (pode levar até 1–2 min)');
+    const opening = P.kind === 'opening';
+    const b = busy('O Claude está analisando e modelando… (pode levar até 1–2 min)');
     try {
       let imageB64 = null;
-      if (P.src) { const c = cloneCanvas(P.src, 1024); imageB64 = c.toDataURL('image/jpeg', 0.88).split(',')[1]; }
-      const r2 = await aiModelObject({ imageB64, mediaType: 'image/jpeg', text: P.text });
+      if (P.src) { const c = cloneCanvas(work(), 1024); imageB64 = c.toDataURL('image/jpeg', 0.88).split(',')[1]; }
+      let alvo = P.alvo || undefined;
+      if (opening) {
+        const medidas = `${P.openKind === 'window' ? 'janela' : 'porta'} de ${Math.round(P.w * 100)} cm de largura por ${Math.round(P.h * 100)} cm de altura`;
+        alvo = alvo ? `${alvo}. Medidas da abertura: ${medidas}` : `a ${medidas}`;
+      }
+      const r2 = await aiModelObject({ imageB64, mediaType: 'image/jpeg', text: P.text, alvo, comoAbertura: opening, onProgress: (msg) => b.set(`O Claude está modelando… ${msg}`) });
       P.ai = r2;
-      P.name = r2.name || P.name;
-      P.w = r2.width; P.h = r2.height; P.d = r2.depth; P.wall = r2.wallMounted;
+      if (!P.alvo) P.name = r2.name || P.name;
+      if (opening) { P.d = r2.depth || P.d; if (!P.openSet) { P.w = r2.width; P.h = r2.height; } }
+      else { P.w = r2.width; P.h = r2.height; P.d = r2.depth; P.wall = r2.wallMounted; }
       P.colors = { a: r2.colorA, b: r2.colorB, c: r2.colorC };
       toast('Modelo gerado! Ajuste e clique em "Criar".', 'ok');
     } catch (e) { console.error(e); toast(e.message || 'Falha ao gerar com IA.', 'error', 6000); }
@@ -265,16 +442,30 @@ export function openPhotoModal(initialFile) {
     refreshPreview();
   }
 
+  // Reescala as peças da IA para as medidas escolhidas (w × h × d, em metros).
+  // Os campos novos da linguagem de peças acompanham: n fica igual; dx/dy/dz seguem os eixos;
+  // t (espessura de frame/slats) usa o menor dos fatores x/y; frame e slats escalam sz como caixas.
+  function scaleParts(ai, w, hh, d) {
+    const sx = w / (ai.width || w), sy = hh / (ai.height || hh), sz = d / (ai.depth || d), st = Math.min(sx, sy);
+    return ai.parts.map((p) => ({
+      shape: p.shape, x: p.x * sx, y: p.y * sy, z: p.z * sz, sx: p.sx * sx, sy: p.sy * sy, sz: p.sz * (p.shape === 'torus' ? 1 : sz),
+      rx: p.rx, ry: p.ry, rz: p.rz, color: p.color, slot: p.slot, rough: p.roughness, metal: p.metalness, opacity: p.opacity, photo: p.usePhoto, glow: p.glow,
+      n: p.n, dx: (p.dx || 0) * sx, dy: (p.dy || 0) * sy, dz: (p.dz || 0) * sz, t: (p.t || 0) * st,
+    }));
+  }
+
   function makeDef(final = false) {
     const k = P.kind;
     const asset = (id) => (final ? addAsset(S.assets[id]) : id);
     const base = { name: P.name || 'Meu objeto', kind: k, w: P.w, h: P.h, d: P.d, wall: P.wall, elev: P.elev, colors: { ...(P.colors || { a: '#ffffff', b: '#888888', c: '#ffffff' }) } };
     if (k === 'ai') {
       if (!P.ai) return null;
-      // reescala as peças se o usuário alterou as medidas
-      const sx = P.w / (P.ai.width || P.w), sy = P.h / (P.ai.height || P.h), sz = P.d / (P.ai.depth || P.d);
-      const parts = P.ai.parts.map((p) => ({ shape: p.shape, x: p.x * sx, y: p.y * sy, z: p.z * sz, sx: p.sx * sx, sy: p.sy * sy, sz: p.sz * (p.shape === 'torus' ? 1 : sz), rx: p.rx, ry: p.ry, rz: p.rz, color: p.color, slot: p.slot, rough: p.roughness, metal: p.metalness, opacity: p.opacity, photo: p.usePhoto, glow: p.glow }));
-      return { ...base, parts, asset: P.srcAsset ? asset(P.srcAsset) : null };
+      return { ...base, parts: scaleParts(P.ai, P.w, P.h, P.d), asset: P.srcAsset ? asset(P.srcAsset) : null };
+    }
+    if (k === 'opening') {
+      if (!P.ai) return null;
+      // a profundidade fica como a IA modelou (fator 1); só largura e altura seguem o usuário
+      return { ...base, kind: 'ai', wall: false, parts: scaleParts(P.ai, P.w, P.h, P.ai.depth || P.d), asset: null };
     }
     if (!P.cut) return null;
     if (k === 'cutout') return { ...base, asset: asset(P.cutAsset), shape: traceContour(P.cut), side: P.colors?.b };
@@ -334,11 +525,13 @@ export function openPhotoModal(initialFile) {
       const asset = addAsset(sq.toDataURL('image/jpeg', 0.88));
       edit((d) => { d.textures[id] = { name: P.name, asset, size: P.texSize, kind: P.texKind, color: '#ffffff', rough: 0.8 }; });
       invalidateTexture(id);
+      const tk = P.texKind;
       m.close();
       toast('Textura criada! Ela aparece nas paletas de Pintar, Piso e Telhado.', 'ok');
-      bus.emit('texture-created', id, P.texKind);
+      bus.emit('texture-created', id, tk);
       return;
     }
+    if (P.kind === 'opening') { createOpening(); return; }
     const def = makeDef(true);
     if (!def) { toast(P.kind === 'ai' ? 'Gere o modelo com IA primeiro.' : 'Envie uma foto primeiro.', 'warn'); return; }
     const id = 'c' + uid();
@@ -347,6 +540,18 @@ export function openPhotoModal(initialFile) {
     m.close();
     toast(`"${def.name}" criado! Clique na casa para posicionar.`, 'ok');
     bus.emit('custom-created', id);
+  }
+
+  // Porta/janela: cria o tipo no catálogo e abre Construir → Portas/Janelas com ele escolhido
+  function createOpening() {
+    const def = makeDef(true);
+    if (!def) { toast('Modele a porta/janela com IA primeiro.', 'warn'); return; }
+    const isWin = P.openKind === 'window';
+    const id = addOpeningDef({ name: P.name || (isWin ? 'Minha janela' : 'Minha porta'), kind: isWin ? 'window' : 'door', w: P.w, h: P.h, sill: isWin ? P.sill : 0, colors: { ...def.colors }, parts: def.parts });
+    m.close();
+    T.opts.opening = id;
+    document.querySelector(`#toolbar .tool[data-tool="${isWin ? 'window' : 'door'}"]`)?.click();
+    toast(`"${def.name}" está em ${isWin ? 'Janelas › Minhas janelas' : 'Portas › Minhas portas'}. Agora clique numa parede para colocar.`, 'ok', 5000);
   }
 
   function cleanup() {
@@ -359,6 +564,7 @@ export function openPhotoModal(initialFile) {
 
   renderKinds();
   renderOpts();
+  renderAnalysis();
   if (initialFile) loadFile(initialFile);
 }
 

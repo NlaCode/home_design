@@ -354,3 +354,42 @@ export async function aiDepth(dataURL, onProgress) {
     return (dd[(y * dw + x) * ch] - mn) / (mx - mn || 1);
   };
 }
+
+/**
+ * Mede a máscara (canal alfa) de um recorte: parcela de pixels opacos e quanto da área opaca
+ * está na maior região conectada. Serve para avisar quando o recorte não deu certo
+ * (foto de ambiente inteiro, fundo comido, farelos soltos).
+ * Retorna { opaque, biggest, blobs, bad, why } — opaque/biggest em 0..1; why: 'vazio' | 'quase tudo' | 'picotado'.
+ */
+export function maskStats(c, maxDim = 160) {
+  const { m, w, h } = maskOf(c, maxDim);
+  const n = w * h;
+  let count = 0;
+  for (let i = 0; i < n; i++) count += m[i];
+  const lab = new Int32Array(n);
+  let blobs = 0, biggest = 0;
+  const stack = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!m[i] || lab[i]) continue;
+    blobs++;
+    let sp = 0, size = 0;
+    stack[sp++] = i; lab[i] = blobs;
+    while (sp) {
+      const p = stack[--sp];
+      size++;
+      const x = p % w, y = (p / w) | 0;
+      if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = blobs; stack[sp++] = p - 1; }
+      if (x < w - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = blobs; stack[sp++] = p + 1; }
+      if (y > 0 && m[p - w] && !lab[p - w]) { lab[p - w] = blobs; stack[sp++] = p - w; }
+      if (y < h - 1 && m[p + w] && !lab[p + w]) { lab[p + w] = blobs; stack[sp++] = p + w; }
+    }
+    if (size > biggest) biggest = size;
+  }
+  const opaque = count / n;
+  const share = count ? biggest / count : 0;
+  let why = '';
+  if (opaque < 0.04) why = 'vazio';
+  else if (opaque > 0.97) why = 'quase tudo';
+  else if (share < 0.35) why = 'picotado';
+  return { opaque, biggest: share, blobs, bad: !!why, why };
+}

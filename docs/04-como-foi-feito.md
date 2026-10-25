@@ -71,3 +71,12 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - Móveis: armários shaker com rodapé recuado, pia inox, fogão e geladeira refeitos, sofás com almofadas separadas e 25 itens novos (cozinha planejada, iluminação, sala, decoração, quarto, banheiro).
 - Material por parte do móvel (`o.mats`), como no seletor de materiais do Planner 5D.
 - Casa de exemplo redecorada; corrigido `confirmBox()`, que nunca confirmava.
+
+## 8. Foto → objeto com análise do Claude (versão 8)
+
+- Problema relatado: uma foto de um ambiente (porta francesa com venezianas) virava um risco preto. Causas: a remoção de fundo não tem o que recortar numa foto de ambiente, e a modelagem com IA não sabia **qual** item da foto recriar; além disso o formato só aceitava 70 peças de primitivas simples, insuficiente para 30 vidros e ~90 palhetas.
+- `aiAnalyzePhoto()` (novo em `ai.js`): visão do Claude devolve `{cena, itens[]}` com nome, tipo, descrição, medidas em cm, cores, caixa do item na foto e o modo sugerido. A interface mostra cartões; ao escolher um, a foto é recortada naquele item e o alvo (`alvo`) vai junto no pedido de modelagem.
+- Formato de peças v2: campos `t` (espessura), `n` (cópias), `dx/dy/dz` (passo) e as formas `frame` (moldura) e `slats` (veneziana). Até 140 peças, resposta em streaming com progresso. `buildParts()` em `objects.js` desenha tudo, usando `InstancedMesh` quando há muitas cópias.
+- Portas e janelas personalizadas: `S.data.opendefs`, `openingDef()` e `addOpeningDef()` em `build.js`; aparecem em *Minhas portas / Minhas janelas* e cortam a parede normalmente.
+- Avisos: quando a máscara do recorte fica inutilizável (menos de 4%, mais de 97% ou muito fragmentada), a tela explica e oferece a análise com IA.
+- Correções de passagem: `create()` lia `P.texKind` depois de fechar a janela; os emojis dos modos viraram ícones Lucide; o bloco "Fundo" some nos modos que não usam recorte.

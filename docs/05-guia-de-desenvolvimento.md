@@ -87,3 +87,7 @@ Em `src/tools.js`, crie `tools.minha = { hint, down(e), move(e), up(e), key(e), 
 - **Teclado:** `:focus-visible` mostra o contorno azul; não remova `outline`.
 - **Movimento:** animações respeitam `prefers-reduced-motion`.
 - **Celular (≤ 760px):** a dica do rodapé (`#hint`) some e o controle de câmera fica compacto; teste com a largura de 375px.
+
+## Testar a IA sem gastar
+
+No console do navegador, defina `CasaSim.fakeAI = { analise: {...}, modelo: {...} }`. Enquanto existir, `aiAnalyzePhoto` devolve `fakeAI.analise` e `aiModelObject` devolve `fakeAI.modelo` (mesmo formato dos esquemas em `src/ai.js`), sem chave de API e sem chamar a rede. `delete CasaSim.fakeAI` volta ao normal.

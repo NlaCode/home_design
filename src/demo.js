@@ -2,7 +2,7 @@
 import { S, newProject, replaceProject, getLevel } from './state.js';
 import { roomRegion, wallSideFacing } from './tools.js';
 import { LEVEL_H, BASE, uid } from './util.js';
-import { OPENINGS } from './build.js';
+import { openingDef } from './build.js';
 import { TEX } from './textures.js';
 
 export function loadDemo() {
@@ -17,7 +17,7 @@ export function loadDemo() {
     return w;
   };
   const op = (w, type, t, extra = {}) => {
-    const def = OPENINGS[type];
+    const def = openingDef(type);
     w.openings.push({ id: 'op' + uid(), type, t, w: def.w, h: def.h, sill: def.sill || 0, colors: { ...def.colors }, ...extra });
   };
   const floor = (L, x0, z0, x1, z1, spec) => { for (let i = x0; i < x1; i++) for (let j = z0; j < z1; j++) getLevel(L).floors[i + ',' + j] = { ...spec }; };

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S } from './state.js';
 import { W, updateVisibility, updateCutaway, setPlanMode } from './world.js';
 import { objectDef } from './objects.js';
-import { OPENINGS } from './build.js';
+import { openingDef } from './build.js';
 import { floorY, LEVEL_H, pointSeg, wallLen, clamp } from './util.js';
 import { h } from './dom.js';
 import { bus } from './bus.js';
@@ -85,7 +85,7 @@ function blocked(x, z, L) {
     if ((w.h || 3) < 0.5) continue;
     const t = ps.t * ps.len;
     const door = (w.openings || []).some((o) => {
-      const def = OPENINGS[o.type];
+      const def = openingDef(o.type);
       return (def?.kind === 'door' || (o.sill || 0) < 0.3) && Math.abs(t - o.t) < o.w / 2 - 0.12 && o.h > 1.8;
     });
     if (!door) return true;

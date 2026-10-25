@@ -11,6 +11,7 @@ export function newProject() {
     roofs: [],
     custom: {},      // objetos criados por foto: id -> definição
     textures: {},    // texturas personalizadas: id -> {name, asset, size, kind}
+    opendefs: {},    // portas/janelas personalizadas: id ('o1'...) -> {id, name, kind, w, h, sill, colors, parts}
     underlay: null,  // planta de referência {asset, level, x, z, w, opacity, rot}
     time: 13,
   };

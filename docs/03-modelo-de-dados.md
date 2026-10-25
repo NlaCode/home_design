@@ -26,6 +26,7 @@ Eixos: X para a direita (leste), Z para "baixo" na planta (sul), Y para cima.
   objects: [...], roofs: [...],
   custom: { id: {...} },                               // objetos criados por foto/IA
   textures: { id: {...} },                             // texturas criadas por foto
+  opendefs: { o1: {...} },                             // portas/janelas personalizadas (opcional em projetos antigos)
   underlay: { asset, level, x, z, w, h, opacity, rot } | null  // planta usada como decalque
 }
 ```
@@ -105,6 +106,20 @@ O telhado fica no topo das paredes do andar `level`.
   base, texAsset,                   // template: item do catálogo usado de base
   parts }                           // ai: primitivas {shape, x,y,z, sx,sy,sz, rx,ry,rz, color, slot, ...}
 ```
+
+### Porta/janela personalizada (`opendefs`)
+
+```js
+opendefs: { o1: { id: 'o1', name: 'Porta da foto', kind: 'door' | 'window',
+                  w: 0.9, h: 2.1, sill: 0,               // medidas de projeto (m); o vão usa as da abertura colocada
+                  colors: { a, b, c },                   // cores dos slots das peças
+                  parts: [ { shape, x,y,z, sx,sy,sz, rx,ry,rz, color, slot, ... } ] } }
+```
+
+- Os ids (`o1`, `o2`…) nunca colidem com as chaves de `OPENINGS`. Uma abertura colocada guarda `type: 'o1'` e as próprias `w/h/sill/colors`.
+- As peças são as mesmas dos objetos "Modelar com IA", com origem no centro do vão, rente ao piso, frente = +Z; o grupo é escalado de `def.w × def.h` para `o.w × o.h`.
+- `openingDef(type)` (em `build.js`) devolve `OPENINGS[type] || opendefs[type] || OPENINGS.porta`: se a definição for apagada, as aberturas já colocadas viram uma porta comum do mesmo tamanho. `addOpeningDef({name, kind, w, h, sill, colors, parts})` cria uma definição (via `edit`) e devolve o id.
+- Projetos sem `opendefs` funcionam normalmente (mapa ausente = `{}`).
 
 ## Escadas e buracos no piso
 

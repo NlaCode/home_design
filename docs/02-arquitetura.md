@@ -35,6 +35,7 @@ ARQUITETURA/
 | `ai.js` | Integração com a API do Claude (modelar objeto, ler planta baixa) com saída em JSON estruturado |
 | `camera.js` | Controles extras de câmera: painel na tela (bússola, girar 45°, inclinar, zoom, centralizar), Espaço + arrastar, Shift + setas, deslize lateral no touchpad |
 | `world.js` (render) | Ambiente PMREM, `W.lightsOn` (luzes de dia), `W.realista` (EffectComposer + GTAOPass), `renderFrame()` |
+| `ai.js` | Chamadas ao Claude: `aiAnalyzePhoto()` (o que há na foto), `aiModelObject()` (peças 3D, em streaming) e `aiFloorPlan()`; gancho `window.CasaSim.fakeAI` para testar sem gastar |
 | `icons.js` | Ícones da interface (biblioteca Lucide, pacote `lucide`): `icon(nome, tamanho)` devolve um `<svg>` decorativo; inclui ícone próprio de escada |
 | `walk.js` | Modo Passear: primeira pessoa, colisão com paredes, portas, escadas |
 | `demo.js` | Casa de exemplo (sobrado 12 × 10 m) |

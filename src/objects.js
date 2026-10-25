@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { S } from './state.js';
 import { ITEM_MAP, buildItem } from './catalog.js';
 import { TEX, getTexture } from './textures.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Textura predefinida aplicada a uma peça do objeto (o.mats). Clone por textura, com repetição própria
 // para objetos (as UVs vão de 0 a 1 por face, então a repetição não depende do tamanho do móvel).
@@ -71,6 +72,94 @@ function mesh(geo, mat) {
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+}
+
+const MAX_COPIES = 400, MAX_INSTANCES = 1200, INSTANCE_FROM = 8;
+
+// Moldura retangular oca (sx × sy externos, sz de profundidade, barras de espessura t), em tamanho real
+function frameGeo(sx, sy, sz, t) {
+  t = Math.min(Math.max(t, 0.002), Math.min(sx, sy) / 2);
+  const parts = [[sx, t, 0, -sy / 2 + t / 2], [sx, t, 0, sy / 2 - t / 2], [t, sy - 2 * t, -sx / 2 + t / 2, 0], [t, sy - 2 * t, sx / 2 - t / 2, 0]].map(([w, h, x, y]) => {
+    const g = new THREE.BoxGeometry(w, h, sz);
+    g.translate(x, y, 0);
+    return g;
+  });
+  const geo = mergeGeometries(parts);
+  parts.forEach((q) => q.dispose());
+  return geo;
+}
+
+// Painel de lâminas inclinadas (veneziana) preenchendo sx × sy × sz, em tamanho real
+function slatsGeo(sx, sy, sz, t, count) {
+  t = Math.max(t, 0.004);
+  const cnt = Math.max(1, Math.min(300, count > 0 ? Math.round(count) : Math.round(sy / (t * 2.2))));
+  const pitch = sy / cnt;
+  const tilt = THREE.MathUtils.degToRad(30);
+  const chord = Math.min(t * 2.4, sz / Math.cos(tilt) * 1.0 || t * 2.4);
+  const parts = [];
+  for (let i = 0; i < cnt; i++) {
+    const g = new THREE.BoxGeometry(sx, Math.max(0.002, t * 0.2), chord);
+    g.rotateX(tilt);
+    g.translate(0, -sy / 2 + pitch * (i + 0.5), 0);
+    parts.push(g);
+  }
+  const geo = mergeGeometries(parts);
+  parts.forEach((q) => q.dispose());
+  return geo;
+}
+
+// Constrói um grupo a partir da lista de peças da IA (formato do esquema de ai.js).
+// colors: { a, b, c } sobrescreve a cor de cada slot; opts.tex: textura da foto (peças com photo/usePhoto).
+// Cada peça pode se repetir: n cópias deslocadas de (dx, dy, dz) metros. Sem dependência de registro de objeto.
+export function buildParts(parts, colors = {}, opts = {}) {
+  const g = new THREE.Group();
+  const tex = opts.tex || null;
+  let budget = MAX_INSTANCES;
+  const e = new THREE.Euler(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), mtx = new THREE.Matrix4();
+  for (const p of parts || []) {
+    if (budget <= 0) break;
+    const sx = Math.max(0.005, p.sx || 0.1), sy = Math.max(0.005, p.sy || 0.1), sz = Math.max(0.005, p.sz || 0.1);
+    let geo, scale = [sx, sy, sz / (p.shape === 'torus' ? 0.2 : 1)];
+    if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+    else if (p.shape === 'sphere') geo = new THREE.SphereGeometry(0.5, 20, 14);
+    else if (p.shape === 'cone') geo = new THREE.ConeGeometry(0.5, 1, 24);
+    else if (p.shape === 'torus') geo = new THREE.TorusGeometry(0.4, 0.1, 10, 28);
+    else if (p.shape === 'frame') { geo = frameGeo(sx, sy, sz, p.t || 0.04); scale = [1, 1, 1]; }
+    else if (p.shape === 'slats') { geo = slatsGeo(sx, sy, sz, p.t || 0.015, p.n || 0); scale = [1, 1, 1]; }
+    else geo = new THREE.BoxGeometry(1, 1, 1);
+    const col = (p.slot && colors && colors[p.slot]) || p.color || '#cccccc';
+    const mat = new THREE.MeshStandardMaterial({
+      color: col, roughness: p.rough ?? 0.6, metalness: p.metal ?? 0,
+      map: p.photo && tex ? tex : null,
+      transparent: (p.opacity ?? 1) < 0.99, opacity: p.opacity ?? 1,
+      emissive: p.glow ? col : '#000000', emissiveIntensity: p.glow ? 0.6 : 0,
+    });
+    if (p.glow) mat.userData.bulb = true;
+    // em 'slats', n é o número de lâminas e não de cópias
+    let n = p.shape === 'slats' ? 1 : Math.max(1, Math.min(MAX_COPIES, Math.round(p.n || 1)));
+    n = Math.min(n, budget);
+    budget -= n;
+    const rot = [THREE.MathUtils.degToRad(p.rx || 0), THREE.MathUtils.degToRad(p.ry || 0), THREE.MathUtils.degToRad(p.rz || 0)];
+    const x = p.x || 0, y = p.y || 0, z = p.z || 0, dx = p.dx || 0, dy = p.dy || 0, dz = p.dz || 0;
+    if (n >= INSTANCE_FROM) {
+      const im = new THREE.InstancedMesh(geo, mat, n);
+      e.set(rot[0], rot[1], rot[2]); q.setFromEuler(e); sc.set(scale[0], scale[1], scale[2]);
+      for (let k = 0; k < n; k++) { pos.set(x + dx * k, y + dy * k, z + dz * k); im.setMatrixAt(k, mtx.compose(pos, q, sc)); }
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = true; im.receiveShadow = true;
+      im.frustumCulled = false;
+      g.add(im);
+    } else {
+      for (let k = 0; k < n; k++) {
+        const m = mesh(geo, mat);
+        m.position.set(x + dx * k, y + dy * k, z + dz * k);
+        m.scale.set(scale[0], scale[1], scale[2]);
+        m.rotation.set(rot[0], rot[1], rot[2]);
+        g.add(m);
+      }
+    }
+  }
+  return g;
 }
 
 export function buildCustom(c, colorsIn) {
@@ -184,30 +273,7 @@ export function buildCustom(c, colorsIn) {
     inner.scale.set(w / base.w, h / base.h, d / base.d);
     g.add(inner);
   } else if (c.kind === 'ai') {
-    const tex = c.asset ? assetTexture(c.asset) : null;
-    for (const p of c.parts || []) {
-      let geo;
-      if (p.shape === 'cylinder') geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
-      else if (p.shape === 'sphere') geo = new THREE.SphereGeometry(0.5, 20, 14);
-      else if (p.shape === 'cone') geo = new THREE.ConeGeometry(0.5, 1, 24);
-      else if (p.shape === 'torus') geo = new THREE.TorusGeometry(0.4, 0.1, 10, 28);
-      else if (p.shape === 'rounded') {
-        geo = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1);
-      } else geo = new THREE.BoxGeometry(1, 1, 1);
-      const col = (p.slot && colorsIn && colorsIn[p.slot]) || p.color || '#cccccc';
-      const mat = new THREE.MeshStandardMaterial({
-        color: col, roughness: p.rough ?? 0.6, metalness: p.metal ?? 0,
-        map: p.photo && tex ? tex : null,
-        transparent: (p.opacity ?? 1) < 0.99, opacity: p.opacity ?? 1,
-        emissive: p.glow ? col : '#000000', emissiveIntensity: p.glow ? 0.6 : 0,
-      });
-      if (p.glow) mat.userData.bulb = true;
-      const m = mesh(geo, mat);
-      m.position.set(p.x || 0, p.y || 0, p.z || 0);
-      m.scale.set(Math.max(0.005, p.sx || 0.1), Math.max(0.005, p.sy || 0.1), Math.max(0.005, p.sz || 0.1) / (p.shape === 'torus' ? 0.2 : 1));
-      m.rotation.set(THREE.MathUtils.degToRad(p.rx || 0), THREE.MathUtils.degToRad(p.ry || 0), THREE.MathUtils.degToRad(p.rz || 0));
-      g.add(m);
-    }
+    g.add(buildParts(c.parts || [], colorsIn || {}, { tex: c.asset ? assetTexture(c.asset) : null }));
   }
   return g;
 }
