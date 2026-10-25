@@ -8,6 +8,7 @@ import { objectDef, buildObject, assetTexture } from './objects.js';
 import { OPENINGS, ROOF_STYLES } from './build.js';
 import { TEX, texThumb, texInfo } from './textures.js';
 import { h, $, $$, toast, modal, confirmBox } from './dom.js';
+import { icon } from './icons.js';
 import { bus } from './bus.js';
 import { openPhotoModal, openPlanModal } from './photo.js';
 import { startWalk } from './walk.js';
@@ -15,6 +16,7 @@ import { loadDemo } from './demo.js';
 import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
 
 const U = { mode: 'build', cat: 'sala', search: '', buildTool: 'select' };
+const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
 
 // ---------- Miniaturas 3D do catálogo ----------
 let thumbR = null, thumbScene, thumbCam;
@@ -99,30 +101,32 @@ function toolKeyFor(name) {
 function buildTopbar() {
   const top = $('#topbar');
   top.innerHTML = '';
-  const modes = [['build', '🔨', 'Construir'], ['buy', '🛋️', 'Mobiliar'], ['paint', '🎨', 'Pintar'], ['photo', '📷', 'Criar com Foto'], ['walk', '🚶', 'Passear']];
+  const modes = [['build', 'build', 'Construir', '1'], ['buy', 'buy', 'Mobiliar', '2'], ['paint', 'paint', 'Pintar', '3'], ['photo', 'photo', 'Criar com Foto', '4'], ['walk', 'walk', 'Passear', '']];
+  const ib = (ic, label, onclick, extra = {}) => h('button', { class: 'icon-btn', title: label, 'aria-label': label, onclick, ...extra }, icon(ic));
   top.append(
     h('div', { class: 'brand', title: 'CasaSim' }, h('span', { class: 'gem' }), h('span', {}, 'Casa', h('b', {}, 'Sim'))),
-    h('nav', { id: 'modes' }, ...modes.map(([id, ic, t]) => h('button', { 'data-mode': id, class: 'mode', onclick: () => setMode(id), title: t }, h('span', { class: 'mi' }, ic), h('span', { class: 'mt' }, t)))),
+    h('nav', { id: 'modes', 'aria-label': 'Modos' }, ...modes.map(([id, ic, t, k]) => h('button', { 'data-mode': id, class: 'mode', onclick: () => setMode(id), title: t + (k ? ` (${k})` : ''), 'aria-label': t }, h('span', { class: 'mi' }, icon(ic)), h('span', { class: 'mt' }, t)))),
     h('div', { class: 'spacer' }),
-    h('div', { class: 'group', id: 'levelctl' },
-      h('button', { class: 'icon-btn', title: 'Descer andar (Page Down)', onclick: () => changeLevel(-1) }, '▼'),
-      h('span', { id: 'levelname' }, ''),
-      h('button', { class: 'icon-btn', title: 'Subir andar (Page Up)', onclick: () => changeLevel(1) }, '▲')),
-    h('div', { class: 'group', id: 'wallctl' },
-      h('button', { class: 'icon-btn', 'data-wm': 'up', title: 'Paredes altas', onclick: () => setWallMode('up') }, '▮'),
-      h('button', { class: 'icon-btn', 'data-wm': 'cut', title: 'Paredes recortadas (automático)', onclick: () => setWallMode('cut') }, '◧'),
-      h('button', { class: 'icon-btn', 'data-wm': 'down', title: 'Paredes baixas', onclick: () => setWallMode('down') }, '▁'),
-      h('button', { class: 'icon-btn', id: 'roofbtn', title: 'Telhado: automático / sempre / nunca', onclick: cycleRoof }, '🏠'),
-      h('button', { class: 'icon-btn', id: 'allbtn', title: 'Ver a casa inteira', onclick: () => { W.viewAll = !W.viewAll; updateVisibility(); updateCutaway(true); refreshTop(); } }, '👁️'),
-      h('button', { class: 'icon-btn', id: 'planbtn', title: 'Planta 2D (vista de cima com medidas)', onclick: () => { setPlanMode(!W.planMode); refreshTop(); } }, '📐')),
-    h('div', { class: 'group', id: 'timectl', title: 'Hora do dia' },
-      h('span', { id: 'timeicon' }, '☀️'),
-      h('input', { type: 'range', min: 0, max: 24, step: 0.25, value: S.data.time ?? 13, id: 'timerange', oninput: (e) => { setTime(+e.target.value); S.data.time = +e.target.value; refreshTop(); } })),
-    h('div', { class: 'group' },
-      h('button', { class: 'icon-btn', title: 'Desfazer (Ctrl+Z)', onclick: () => doUndo() }, '↶'),
-      h('button', { class: 'icon-btn', title: 'Refazer (Ctrl+Y)', onclick: () => doRedo() }, '↷'),
-      h('button', { class: 'icon-btn', title: 'Tirar foto da casa', onclick: savePhoto }, '📸'),
-      h('button', { class: 'icon-btn', title: 'Menu', onclick: openMenu }, '☰')),
+    h('div', { class: 'group', id: 'levelctl', role: 'group', 'aria-label': 'Andar' },
+      ib('down', 'Descer um andar (Page Down)', () => changeLevel(-1), { id: 'lvdown' }),
+      h('span', { id: 'levelname', 'aria-live': 'polite' }, ''),
+      ib('up', 'Subir um andar (Page Up)', () => changeLevel(1), { id: 'lvup' })),
+    h('div', { class: 'group', id: 'wallctl', role: 'group', 'aria-label': 'Vista' },
+      ib('wallsUp', 'Paredes inteiras', () => setWallMode('up'), { 'data-wm': 'up' }),
+      ib('wallsCut', 'Paredes recortadas: mostra o interior (automático)', () => setWallMode('cut'), { 'data-wm': 'cut' }),
+      ib('wallsDown', 'Paredes baixas', () => setWallMode('down'), { 'data-wm': 'down' }),
+      h('span', { class: 'vsep', 'aria-hidden': 'true' }),
+      ib('roof', 'Telhado: automático / sempre / oculto', cycleRoof, { id: 'roofbtn' }),
+      ib('layers', 'Ver todos os andares', () => { W.viewAll = !W.viewAll; updateVisibility(); updateCutaway(true); refreshTop(); }, { id: 'allbtn' }),
+      ib('ruler', 'Planta 2D com medidas', () => { setPlanMode(!W.planMode); refreshTop(); }, { id: 'planbtn' })),
+    h('label', { class: 'group', id: 'timectl', title: 'Hora do dia' },
+      h('span', { id: 'timeicon' }, icon('sun')),
+      h('input', { type: 'range', min: 0, max: 24, step: 0.25, value: S.data.time ?? 13, id: 'timerange', 'aria-label': 'Hora do dia', oninput: (e) => { setTime(+e.target.value); S.data.time = +e.target.value; refreshTop(); } })),
+    h('div', { class: 'group', role: 'group', 'aria-label': 'Ações' },
+      ib('undo', 'Desfazer (Ctrl+Z)', () => doUndo()),
+      ib('redo', 'Refazer (Ctrl+Y)', () => doRedo()),
+      ib('camera', 'Salvar imagem da vista', savePhoto),
+      ib('menu', 'Menu: arquivo, exportar, ajuda', openMenu)),
   );
 }
 
@@ -133,14 +137,23 @@ function refreshTop() {
   $$('#modes .mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === U.mode));
   const ln = $('#levelname');
   if (ln) ln.textContent = LEVEL_NAMES[S.level] || `${S.level}º andar`;
-  $$('#wallctl [data-wm]').forEach((b) => b.classList.toggle('on', b.dataset.wm === W.wallMode));
+  $$('#wallctl [data-wm]').forEach((b) => { const on = b.dataset.wm === W.wallMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('#modes .mode').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === U.mode));
+  const dn = $('#lvdown'), upb = $('#lvup');
+  if (dn) dn.disabled = S.level <= 0;
+  if (upb) upb.disabled = S.level >= MAX_LEVELS - 1;
   const rb = $('#roofbtn');
-  if (rb) { rb.classList.toggle('on', W.roofMode !== 'auto'); rb.title = 'Telhado: ' + { auto: 'automático (aparece ao subir de andar)', on: 'sempre visível', off: 'oculto' }[W.roofMode]; rb.textContent = W.roofMode === 'off' ? '🚫' : '🏠'; }
-  $('#allbtn')?.classList.toggle('on', W.viewAll);
-  $('#planbtn')?.classList.toggle('on', W.planMode);
+  if (rb) {
+    const lab = 'Telhado: ' + { auto: 'automático (aparece ao subir de andar)', on: 'sempre visível', off: 'oculto' }[W.roofMode];
+    rb.classList.toggle('on', W.roofMode === 'on');
+    rb.classList.toggle('off', W.roofMode === 'off');
+    rb.title = lab; rb.setAttribute('aria-label', lab);
+  }
+  for (const [id, on] of [['allbtn', W.viewAll], ['planbtn', W.planMode]]) { const b = $('#' + id); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   const t = S.data.time ?? 13;
   const ti = $('#timeicon');
-  if (ti) ti.textContent = t < 5.5 || t > 19 ? '🌙' : t < 7.5 || t > 17.5 ? '🌅' : '☀️';
+  const tk = t < 5.5 || t > 19 ? 'moon' : t < 7.5 || t > 17.5 ? 'sunrise' : 'sun';
+  if (ti && ti.dataset.k !== tk) { ti.dataset.k = tk; ti.replaceChildren(icon(tk)); }
   const tr = $('#timerange');
   if (tr && +tr.value !== t) tr.value = t;
 }
@@ -175,22 +188,28 @@ export function setMode(m) {
 }
 
 // ---------- Barra lateral (ferramentas de construção) ----------
+// agrupadas: selecionar | estrutura | aberturas e cobertura | demolir ('-' = divisória)
 const BUILD_TOOLS = [
-  ['select', '✋', 'Selecionar / mover', 'V'],
-  ['wall', '🧱', 'Parede', 'P'],
-  ['room', '⬛', 'Cômodo', 'C'],
-  ['floor', '🟫', 'Piso', 'F'],
-  ['door', '🚪', 'Portas', 'O'],
-  ['window', '🪟', 'Janelas', 'J'],
-  ['stairs', '🪜', 'Escadas', ''],
-  ['roof', '🏠', 'Telhado', 'T'],
-  ['erase', '🔨', 'Marreta (demolir)', 'Del'],
+  ['select', 'select', 'Selecionar', 'Selecionar e mover', 'V'], '-',
+  ['room', 'room', 'Cômodo', 'Cômodo: paredes e piso de uma vez', 'C'],
+  ['wall', 'wall', 'Parede', 'Parede', 'P'],
+  ['floor', 'floor', 'Piso', 'Piso', 'F'], '-',
+  ['door', 'door', 'Portas', 'Portas e vãos', 'O'],
+  ['window', 'window', 'Janelas', 'Janelas', 'J'],
+  ['stairs', 'stairs', 'Escadas', 'Escadas', ''],
+  ['roof', 'roof', 'Telhado', 'Telhado', 'T'], '-',
+  ['erase', 'erase', 'Marreta', 'Marreta: demolir', ''],
 ];
 function buildToolbar() {
   const tb = $('#toolbar');
   tb.innerHTML = '';
-  for (const [id, ic, t, k] of BUILD_TOOLS) {
-    tb.append(h('button', { class: 'tool', 'data-tool': id, title: t + (k ? ` (${k})` : ''), onclick: () => { if (U.mode !== 'build') setMode('build'); pickBuildTool(id); } }, h('span', {}, ic), h('small', {}, t.split(' ')[0])));
+  tb.setAttribute('role', 'toolbar');
+  tb.setAttribute('aria-label', 'Ferramentas de construção');
+  tb.setAttribute('aria-orientation', 'vertical');
+  for (const t of BUILD_TOOLS) {
+    if (t === '-') { tb.append(h('div', { class: 'tool-sep', role: 'separator' })); continue; }
+    const [id, ic, label, desc, k] = t;
+    tb.append(h('button', { class: 'tool' + (id === 'erase' ? ' danger' : ''), 'data-tool': id, title: desc + (k ? ` (${k})` : ''), 'aria-label': desc, 'aria-keyshortcuts': k || undefined, onclick: () => { if (U.mode !== 'build') setMode('build'); pickBuildTool(id); } }, h('span', {}, icon(ic, 21)), h('small', {}, label)));
   }
 }
 
@@ -200,7 +219,7 @@ export function pickBuildTool(id) {
   else if (id === 'window') { if (OPENINGS[T.opts.opening]?.kind !== 'window') T.opts.opening = 'janela'; setTool('opening'); }
   else if (id === 'stairs') { setTool('select'); }
   else setTool(id);
-  $$('#toolbar .tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
+  $$('#toolbar .tool').forEach((b) => { b.classList.toggle('on', b.dataset.tool === id); b.setAttribute('aria-pressed', b.dataset.tool === id); });
   renderPanel();
 }
 
@@ -215,9 +234,9 @@ function renderPanel() {
   if (t === 'select') {
     p.append(title('Selecionar', h('span', { class: 'muted' }, ' — clique em paredes, portas, telhados ou objetos para editar. Arraste objetos para mover.')),
       h('div', { class: 'row wrap' },
-        h('button', { class: 'btn', onclick: () => openPhotoModal() }, '📷 Criar objeto com foto'),
-        h('button', { class: 'btn', onclick: () => openPlanModal() }, '📐 Planta baixa (decalque / IA)'),
-        h('button', { class: 'btn', onclick: () => setMode('buy') }, '🛋️ Abrir catálogo de móveis')));
+        h('button', { class: 'btn', onclick: () => setMode('buy') }, icon('buy', 16), 'Catálogo de móveis'),
+        h('button', { class: 'btn', onclick: () => openPhotoModal() }, icon('photo', 16), 'Criar objeto com foto'),
+        h('button', { class: 'btn', onclick: () => openPlanModal() }, icon('plan', 16), 'Planta baixa (decalque / IA)')));
   } else if (t === 'wall' || t === 'room') {
     p.append(title(t === 'wall' ? 'Parede' : 'Cômodo', h('span', { class: 'muted' }, t === 'wall' ? ' — arraste no chão. Encaixa na grade e em ângulos de 45°.' : ' — arraste um retângulo: cria paredes e piso.')));
     const styles = [['parede', 'Parede'], ['meia', 'Meia parede'], ['mureta', 'Mureta'], ['vidro', 'Vidro'], ['cerca', 'Cerca'], ['guarda', 'Guarda-corpo']];
@@ -228,7 +247,7 @@ function renderPanel() {
     // medidas exatas
     const changed = () => bus.emit('tool-opts');
     const defH = Math.round(defaultVisibleH(T.opts.wallStyle) * 100);
-    const meas = h('div', { class: 'measures' }, h('span', { class: 'sub' }, '📏 Medidas exatas'));
+    const meas = h('div', { class: 'measures' }, h('span', { class: 'sub' }, 'Medidas exatas'));
     if (t === 'wall') {
       const dirs = [[0, '→'], [90, '↓'], [180, '←'], [270, '↑'], [45, '↘'], [135, '↙'], [225, '↖'], [315, '↗']];
       meas.append(
@@ -255,8 +274,8 @@ function renderPanel() {
   } else if (t === 'floor') {
     p.append(title('Piso', h('span', { class: 'muted' }, ' — arraste para cobrir uma área · Shift+clique preenche o cômodo inteiro. Também serve para calçadas e quintal.')),
       h('div', { class: 'row' }, h('div', { class: 'seg' },
-        h('button', { class: !T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = false; renderPanel(); } }, '🖌️ Aplicar'),
-        h('button', { class: T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = true; renderPanel(); } }, '🧽 Apagar'))),
+        h('button', { class: !T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = false; renderPanel(); } }, 'Aplicar'),
+        h('button', { class: T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = true; renderPanel(); } }, 'Apagar'))),
       matPicker(['floor', 'any'], () => T.opts.floorSpec, (s) => { T.opts.floorSpec = s; T.opts.floorErase = false; renderPanel(); }));
   } else if (t === 'door' || t === 'window') {
     const kind = t === 'door' ? 'door' : 'window';
@@ -264,7 +283,7 @@ function renderPanel() {
     p.append(h('div', { class: 'items' }, ...Object.entries(OPENINGS).filter(([, d]) => d.kind === kind).map(([id, d]) => {
       const sz = openingSize(id);
       return h('button', { class: 'item' + (T.opts.opening === id ? ' on' : ''), onclick: () => { T.opts.opening = id; setTool('opening'); renderPanel(); } },
-        h('div', { class: 'ithumb emoji' }, d.icon), h('div', { class: 'iname' }, d.name), h('div', { class: 'isize' }, `${Math.round(sz.w * 100)} × ${Math.round(sz.h * 100)} cm`));
+        h('div', { class: 'ithumb emoji' }, icon(OPEN_ICON[id] || (d.kind === 'window' ? 'window' : 'door'), 34)), h('div', { class: 'iname' }, d.name), h('div', { class: 'isize' }, `${Math.round(sz.w * 100)} × ${Math.round(sz.h * 100)} cm`));
     })));
     // medidas antes de colocar (valem para o tipo escolhido)
     const cur = OPENINGS[T.opts.opening];
@@ -272,7 +291,7 @@ function renderPanel() {
       const type = T.opts.opening;
       const custom = T.opts.openSize[type] || {};
       const setSz = (k, v) => { const o = { ...(T.opts.openSize[type] || {}) }; if (v !== null && (v > 0 || k === 'sill')) o[k] = v; else delete o[k]; T.opts.openSize[type] = o; renderPanel(); };
-      const meas = h('div', { class: 'measures' }, h('span', { class: 'sub' }, '📏 Medidas de ' + cur.name.toLowerCase()),
+      const meas = h('div', { class: 'measures' }, h('span', { class: 'sub' }, 'Medidas de ' + cur.name.toLowerCase()),
         cmField('Largura', custom.w ? Math.round(custom.w * 100) : 0, (v) => setSz('w', v / 100), String(Math.round(cur.w * 100))),
         h('span', { class: 'times' }, '×'),
         cmField('Altura', custom.h ? Math.round(custom.h * 100) : 0, (v) => setSz('h', v / 100), String(Math.round(cur.h * 100))));
@@ -294,7 +313,7 @@ function renderPanel() {
         h('div', { class: 'seg' }, ...Object.entries(ROOF_STYLES).map(([v, s]) => h('button', { class: r.style === v ? 'on' : '', onclick: () => { r.style = v; renderPanel(); } }, s))),
         h('label', { class: 'field inline' }, h('span', {}, `Inclinação ${r.pitch}°`), h('input', { type: 'range', min: 10, max: 55, value: r.pitch, oninput: (e) => { r.pitch = +e.target.value; e.target.previousSibling.textContent = `Inclinação ${r.pitch}°`; } })),
         h('label', { class: 'field inline' }, h('span', {}, `Beiral ${Math.round(r.o * 100)} cm`), h('input', { type: 'range', min: 0, max: 1.2, step: 0.05, value: r.o, oninput: (e) => { r.o = +e.target.value; e.target.previousSibling.textContent = `Beiral ${Math.round(r.o * 100)} cm`; } })),
-        h('button', { class: 'btn primary', onclick: () => { if (autoRoof()) { W.roofMode = 'on'; updateVisibility(); refreshTop(); toast('Telhado criado! Use 🏠 no topo para mostrar/ocultar.', 'ok'); } else toast('Não há paredes para cobrir.', 'warn'); } }, '✨ Telhado automático')),
+        h('button', { class: 'btn primary', onclick: () => { if (autoRoof()) { W.roofMode = 'on'; updateVisibility(); refreshTop(); toast('Telhado criado! Use 🏠 no topo para mostrar/ocultar.', 'ok'); } else toast('Não há paredes para cobrir.', 'warn'); } }, icon('sparkles', 16), 'Telhado automático')),
       matPicker(['roof'], () => r.mat, (s) => { r.mat = s; renderPanel(); }));
   } else if (t === 'erase') {
     p.append(title('Marreta', h('span', { class: 'muted' }, ' — clique em algo para demolir, ou arraste um retângulo para limpar uma área inteira do andar atual.')));
@@ -311,14 +330,14 @@ function itemButton(d) {
     if (!(await confirmBox(`Excluir "${d.name}" do catálogo${used ? ` e ${used} cópia(s) na casa` : ''}?`))) return;
     edit((dd) => { delete dd.custom[id]; dd.objects = dd.objects.filter((o) => o.type !== d.id); });
     renderPanel();
-  } }, '✕') : null;
+  } }, icon('close', 12)) : null;
   return h('button', { class: 'item', title: d.name, onclick: () => setTool('place', { type: d.id }) },
     h('div', { class: 'ithumb' }, img), h('div', { class: 'iname' }, d.name), h('div', { class: 'isize' }, `${Math.round(d.w * 100)}×${Math.round(d.d * 100)}×${Math.round(d.h * 100)}`), del);
 }
 
 function renderCatalog(p) {
-  const cats = h('div', { class: 'cats' }, ...CATS.map((c) => h('button', { class: 'cat' + (U.cat === c.id ? ' on' : ''), onclick: () => { U.cat = c.id; U.search = ''; renderPanel(); } }, h('span', {}, c.icon), h('small', {}, c.name))));
-  const search = h('input', { class: 'search', placeholder: '🔍 Buscar móveis…', value: U.search, oninput: (e) => { U.search = e.target.value; clearTimeout(U.st); U.st = setTimeout(() => { renderPanel(); const s = $('#panel .search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 200); } });
+  const cats = h('div', { class: 'cats' }, ...CATS.map((c) => h('button', { class: 'cat' + (U.cat === c.id ? ' on' : ''), 'aria-pressed': U.cat === c.id, onclick: () => { U.cat = c.id; U.search = ''; renderPanel(); } }, h('span', {}, icon(c.id, 17)), h('small', {}, c.name))));
+  const search = h('input', { class: 'search', placeholder: 'Buscar móveis…', type: 'search', 'aria-label': 'Buscar móveis', value: U.search, oninput: (e) => { U.search = e.target.value; clearTimeout(U.st); U.st = setTimeout(() => { renderPanel(); const s = $('#panel .search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 200); } });
   let list;
   const customs = Object.values(S.data.custom).map((c) => objectDef('c:' + c.id)).filter(Boolean);
   if (U.search) {
@@ -326,7 +345,7 @@ function renderCatalog(p) {
     list = [...ITEMS, ...customs].filter((d) => d.name.toLowerCase().includes(q));
   } else list = U.cat === 'meus' ? customs : ITEMS.filter((i) => i.cat === U.cat);
   const items = h('div', { class: 'items' }, ...list.map(itemButton));
-  if (U.cat === 'meus' && !U.search) items.prepend(h('button', { class: 'item add', onclick: () => openPhotoModal() }, h('div', { class: 'ithumb emoji' }, '📷'), h('div', { class: 'iname' }, 'Criar com foto'), h('div', { class: 'isize' }, 'novo objeto')));
+  if (U.cat === 'meus' && !U.search) items.prepend(h('button', { class: 'item add', onclick: () => openPhotoModal() }, h('div', { class: 'ithumb emoji' }, icon('photo', 34)), h('div', { class: 'iname' }, 'Criar com foto'), h('div', { class: 'isize' }, 'novo objeto')));
   p.append(h('div', { class: 'catalog' }, cats, h('div', { class: 'catmain' }, search, items)));
 }
 
@@ -356,7 +375,7 @@ function matPicker(kinds, get, set) {
   }
   tx.append(h('button', { class: 'tex add', title: 'Criar textura a partir de foto', onclick: () => openPhotoModal() }, h('span', { class: 'tsw emoji' }, '📷'), h('small', {}, 'De foto')));
   const pal = h('div', { class: 'palette' }, ...PALETTE.map((c) => h('button', { class: 'pc' + (spec.c?.toLowerCase() === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => set({ ...spec, c }) })),
-    h('label', { class: 'pc custom', title: 'Outra cor' }, '🎨', h('input', { type: 'color', value: spec.c || '#ffffff', onchange: (e) => { pushRecent(e.target.value); set({ ...spec, c: e.target.value }); } })));
+    h('label', { class: 'pc custom', title: 'Outra cor', 'aria-label': 'Escolher outra cor' }, icon('plus', 14), h('input', { type: 'color', value: spec.c || '#ffffff', onchange: (e) => { pushRecent(e.target.value); set({ ...spec, c: e.target.value }); } })));
   wrap.append(tx, pal, h('div', { class: 'row wrap' }, hexField(spec.c, (c) => set({ ...spec, c })), recentRow((c) => set({ ...spec, c }), spec.c)));
   return wrap;
 }
@@ -442,7 +461,7 @@ export function renderProps(sel) {
   p.innerHTML = '';
   if (!sel) { p.classList.remove('open'); return; }
   p.classList.add('open');
-  const head = (title, icon) => h('div', { class: 'props-head' }, h('span', {}, icon), h('b', {}, title), h('button', { class: 'icon-btn', onclick: () => { setSelection(null); renderProps(null); } }, '✕'));
+  const head = (title, ic) => h('div', { class: 'props-head' }, icon(ic, 18), h('b', {}, title), h('button', { class: 'icon-btn', title: 'Fechar (Esc)', 'aria-label': 'Fechar painel', onclick: () => { setSelection(null); renderProps(null); } }, icon('close', 18)));
   if (sel.kind === 'object') {
     const o = findObj(sel.id);
     if (!o) return renderProps(null);
@@ -450,22 +469,26 @@ export function renderProps(sel) {
     if (!def) return;
     const colors = { ...def.colors, ...(o.colors || {}) };
     const upd = (fn, hist = true) => (hist ? edit : (f) => { f(S.data); sync(); })((d) => fn(d.objects.find((x) => x.id === o.id)));
-    p.append(head(def.name, '🛋️'));
-    (def.slots || []).slice(0, 3).forEach((s, i) => {
-      const k = 'abc'[i];
-      p.append(colorRow(s, colors[k], (c) => { upd((x) => { x.colors = { ...(x.colors || {}), [k]: c }; }); renderProps(sel); }));
-    });
-    if (!def.slots?.length) p.append(colorRow('Cor', colors.a, (c) => { upd((x) => { x.colors = { ...(x.colors || {}), a: c }; }); renderProps(sel); }));
+    p.append(head(def.name, 'buy'));
+    // ordem do painel: ações rápidas → medidas → cores (o que mais se usa fica no alto)
+    const colorBlock = () => {
+      p.append(h('div', { class: 'sub psec' }, 'Cores'));
+      (def.slots || []).slice(0, 3).forEach((s, i) => {
+        const k = 'abc'[i];
+        p.append(colorRow(s, colors[k], (c) => { upd((x) => { x.colors = { ...(x.colors || {}), [k]: c }; }); renderProps(sel); }));
+      });
+      if (!def.slots?.length) p.append(colorRow('Cor', colors.a, (c) => { upd((x) => { x.colors = { ...(x.colors || {}), a: c }; }); renderProps(sel); }));
+    };
     // opções liga/desliga do item (ex.: cortina fechada)
     for (const tg of def.toggles || []) p.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[tg.key], onchange: (e) => upd((x) => { if (e.target.checked) x[tg.key] = true; else delete x[tg.key]; }) }), tg.label));
     const turn = (a) => upd((x) => { x.rot = (x.rot || 0) + a; if (def.span) Object.assign(x, fitSpan(x.x, x.z, x.rot, x.level, false)); });
     p.append(h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', title: def.span ? 'Esticar entre as outras duas paredes (R)' : 'Girar 90° (R)', onclick: () => turn(Math.PI / 2) }, '⟳ 90°'),
-      def.span ? null : h('button', { class: 'btn', title: 'Girar 15° (Shift+R)', onclick: () => turn(Math.PI / 12) }, '⟳ 15°'),
-      h('button', { class: 'btn', title: 'Duplicar (Ctrl+D)', onclick: () => duplicateSel() }, '⧉ Duplicar'),
-      h('button', { class: 'btn danger', title: 'Apagar (Del)', onclick: () => deleteThing(sel) }, '🗑️')));
+      h('button', { class: 'btn', title: def.span ? 'Esticar entre as outras duas paredes (R)' : 'Girar 90° (R)', onclick: () => turn(Math.PI / 2) }, icon('rotR', 16), '90°'),
+      def.span ? null : h('button', { class: 'btn', title: 'Girar 15° (Shift+R)', onclick: () => turn(Math.PI / 12) }, icon('rotR', 16), '15°'),
+      h('button', { class: 'btn', title: 'Duplicar (Ctrl+D)', onclick: () => duplicateSel() }, icon('copy', 16), 'Duplicar'),
+      h('button', { class: 'btn danger', title: 'Apagar (Del)', 'aria-label': 'Apagar (Del)', onclick: () => deleteThing(sel) }, icon('trash', 16))));
     if (def.span) {
-      p.append(h('div', { class: 'sub' }, '📏 Medidas'));
+      p.append(h('div', { class: 'sub psec' }, 'Medidas'));
       if (o.free) {
         p.append(h('div', { class: 'muted small' }, 'Não há duas paredes na direção da rede, então ela está num suporte de madeira. Arraste para perto de duas paredes paralelas (1,6 a 6 m entre elas) ou gire com R.'));
         p.append(measure('Comprimento do suporte', o.len || 3, 2.4, 4.5, (v) => upd((x) => { x.len = v; })));
@@ -474,6 +497,7 @@ export function renderProps(sel) {
         p.append(h('div', { class: 'muted small' }, 'A rede se ajusta sozinha às paredes. Arraste para mudar de lugar; R troca para as outras duas paredes.'));
       }
       p.append(measure('Altura dos ganchos', o.hy || 1.75, 1.2, 2.6, (v) => upd((x) => { x.hy = v; })));
+      colorBlock();
       return;
     }
     const s = o.s || [1, 1, 1];
@@ -484,7 +508,7 @@ export function renderProps(sel) {
       if (U.lockProp) { const f = k / ns[i]; for (let j = 0; j < 3; j++) ns[j] = Math.max(0.02, ns[j] * f); } else ns[i] = k;
       x.s = ns;
     });
-    p.append(h('div', { class: 'row between' }, h('span', { class: 'sub' }, '📏 Medidas reais'),
+    p.append(h('div', { class: 'row between psec' }, h('span', { class: 'sub' }, 'Medidas reais'),
       h('label', { class: 'chk small' }, h('input', { type: 'checkbox', checked: !!U.lockProp, onchange: (e) => { U.lockProp = e.target.checked; } }), 'manter proporção')));
     p.append(measure('Largura', dims[0] * s[0], 0.02, 12, (v) => { setDim(0, v); renderProps(sel); }));
     p.append(measure('Profundidade', dims[2] * s[2], 0.02, 12, (v) => { setDim(2, v); renderProps(sel); }));
@@ -492,6 +516,7 @@ export function renderProps(sel) {
     p.append(measure('Altura do chão', o.y || 0, 0, LEVEL_H - 0.05, (v) => upd((x) => { x.y = v; })));
     p.append(measure('Rotação', (((deg(o.rot || 0) % 360) + 360) % 360) / 100, 0, 3.59, (v) => upd((x) => { x.rot = rad(Math.round(v * 100)); }), { unit: 'graus', noSlider: true }));
     p.append(h('div', { class: 'row wrap' }, h('button', { class: 'btn mini', onclick: () => { upd((x) => { delete x.s; }); renderProps(sel); } }, 'Tamanho original')));
+    colorBlock();
     if (!o.type.startsWith('c:')) {
       const fileIn = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: async () => {
         const f = fileIn.files[0]; if (!f) return;
@@ -505,21 +530,21 @@ export function renderProps(sel) {
         renderProps(sel);
       } });
       p.append(h('div', { class: 'row wrap' }, fileIn,
-        h('button', { class: 'btn', title: 'Usa uma foto como tecido/acabamento principal deste móvel', onclick: () => fileIn.click() }, '📷 Tecido/acabamento de foto'),
+        h('button', { class: 'btn', title: 'Usa uma foto como tecido/acabamento principal deste móvel', onclick: () => fileIn.click() }, icon('photo', 16), 'Tecido/acabamento de foto'),
         o.tex ? h('button', { class: 'btn', onclick: () => upd((x) => { delete x.tex; }) }, 'Remover') : null));
     }
     if (S.data.levels.length > 1 || S.level > 0) p.append(h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', onclick: () => upd((x) => { x.level = Math.max(0, x.level - 1); }) }, '⬇ Andar de baixo'),
-      h('button', { class: 'btn', onclick: () => { upd((x) => { x.level = Math.min(MAX_LEVELS - 1, x.level + 1); getLevel(x.level); }); } }, '⬆ Andar de cima')));
+      h('button', { class: 'btn', onclick: () => upd((x) => { x.level = Math.max(0, x.level - 1); }) }, icon('down', 16), 'Andar de baixo'),
+      h('button', { class: 'btn', onclick: () => { upd((x) => { x.level = Math.min(MAX_LEVELS - 1, x.level + 1); getLevel(x.level); }); } }, icon('up', 16), 'Andar de cima')));
   } else if (sel.kind === 'wall') {
     const f = findWall(sel.id);
     if (!f) return renderProps(null);
     const w = f.wall;
     const upd = (fn) => edit((d) => fn(d.levels[f.level].walls.find((x) => x.id === w.id)));
-    p.append(head('Parede · ' + fmtM(wallLen(w)), '🧱'));
+    p.append(head('Parede · ' + fmtM(wallLen(w)), 'wall'));
     const styles = [['parede', 'Parede'], ['vidro', 'Vidro'], ['cerca', 'Cerca'], ['guarda', 'Guarda-corpo']];
     p.append(h('div', { class: 'seg small' }, ...styles.map(([v, s]) => h('button', { class: (w.style || 'parede') === v ? 'on' : '', onclick: () => { upd((x) => { x.style = v; if (v === 'cerca') x.h = 1.1; else if (v === 'guarda') x.h = 1.0; else if (x.h < 2 && v === 'vidro') x.h = LEVEL_H + BASE; }); renderProps(sel); } }, s))));
-    p.append(h('div', { class: 'sub' }, '📏 Medidas'));
+    p.append(h('div', { class: 'sub psec' }, 'Medidas'));
     p.append(measure('Comprimento', wallLen(w), 0.1, 40, (v) => upd((x) => {
       const L0 = wallLen(x) || 1, ux = (x.x2 - x.x1) / L0, uz = (x.z2 - x.z1) / L0;
       x.x2 = x.x1 + ux * v; x.z2 = x.z1 + uz * v;
@@ -531,8 +556,8 @@ export function renderProps(sel) {
     p.append(h('div', { class: 'muted small' }, 'O comprimento muda a partir da ponta inicial da parede. Portas e janelas que não couberem são removidas.'));
     p.append(colorRow('Lado A', w.a?.c, (c) => { upd((x) => { x.a = { ...(x.a || {}), c }; }); renderProps(sel); }));
     p.append(colorRow('Lado B', w.b?.c, (c) => { upd((x) => { x.b = { ...(x.b || {}), c }; }); renderProps(sel); }));
-    p.append(h('div', { class: 'muted small' }, 'Para texturas (tijolo, azulejo…) use o modo 🎨 Pintar.'));
-    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, '🗑️ Demolir parede'));
+    p.append(h('div', { class: 'muted small' }, 'Para texturas (tijolo, azulejo…) use o modo Pintar.'));
+    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, icon('trash', 16), 'Demolir parede'));
   } else if (sel.kind === 'opening') {
     const f = findWall(sel.id);
     const o = f?.wall.openings.find((x) => x.id === sel.oid);
@@ -541,8 +566,8 @@ export function renderProps(sel) {
     const len = wallLen(f.wall);
     const upd = (fn) => edit((d) => fn(d.levels[f.level].walls.find((x) => x.id === f.wall.id).openings.find((x) => x.id === o.id)));
     const maxH = (f.wall.h || LEVEL_H + BASE) - BASE;
-    p.append(head(def.name, def.icon));
-    p.append(h('div', { class: 'sub' }, '📏 Medidas'));
+    p.append(head(def.name, def.kind === 'window' ? 'window' : 'door'));
+    p.append(h('div', { class: 'sub psec' }, 'Medidas'));
     p.append(measure('Largura', o.w, 0.3, Math.max(0.3, len - 0.1), (v) => upd((x) => { x.w = v; x.t = clamp(x.t, v / 2 + 0.05, len - v / 2 - 0.05); })));
     p.append(measure('Altura', o.h, 0.2, maxH - (o.sill || 0), (v) => upd((x) => { x.h = v; })));
     if (def.kind === 'window') p.append(measure('Peitoril (do piso)', o.sill || 0, 0, Math.max(0, maxH - o.h), (v) => upd((x) => { x.sill = v; })));
@@ -550,12 +575,12 @@ export function renderProps(sel) {
     p.append(colorRow('Batente/caixilho', o.colors?.a, (c) => { upd((x) => { x.colors = { ...x.colors, a: c }; }); renderProps(sel); }));
     if (def.kind === 'door' && !def.empty) p.append(colorRow('Folha da porta', o.colors?.b, (c) => { upd((x) => { x.colors = { ...x.colors, b: c }; }); renderProps(sel); }));
     p.append(h('div', { class: 'muted small' }, 'Arraste a abertura com o mouse para deslizar pela parede.'));
-    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, '🗑️ Remover'));
+    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, icon('trash', 16), 'Remover'));
   } else if (sel.kind === 'roof') {
     const r = findRoof(sel.id);
     if (!r) return renderProps(null);
     const upd = (fn) => edit((d) => fn(d.roofs.find((x) => x.id === r.id)));
-    p.append(head('Telhado', '🏠'));
+    p.append(head('Telhado', 'roof'));
     p.append(h('div', { class: 'seg small' }, ...Object.entries(ROOF_STYLES).map(([v, s]) => h('button', { class: r.style === v ? 'on' : '', onclick: () => { upd((x) => { x.style = v; }); renderProps(sel); } }, s))));
     p.append(slider('Inclinação', r.pitch ?? 30, 5, 60, 1, (v) => v + '°', (v, done) => done && upd((x) => { x.pitch = v; })));
     p.append(slider('Beiral', r.o ?? 0.4, 0, 1.5, 0.05, (v) => Math.round(v * 100) + ' cm', (v, done) => done && upd((x) => { x.o = v; })));
@@ -565,7 +590,7 @@ export function renderProps(sel) {
     p.append(colorRow('Cor do telhado', r.mat?.c, (c) => { upd((x) => { x.mat = { ...x.mat, c }; }); renderProps(sel); }));
     p.append(h('div', { class: 'seg small' }, ...['telha', 'ardosia', 'metal', 'concreto'].map((t) => h('button', { class: r.mat?.t === t ? 'on' : '', onclick: () => { upd((x) => { x.mat = { t, c: TEX[t].color }; }); renderProps(sel); } }, TEX[t].name))));
     p.append(colorRow('Oitão / platibanda', r.wall?.c, (c) => { upd((x) => { x.wall = { t: 'liso', c }; }); renderProps(sel); }));
-    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, '🗑️ Remover telhado'));
+    p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, icon('trash', 16), 'Remover telhado'));
   }
 }
 
@@ -596,17 +621,17 @@ function openMenu() {
       toast('Projeto aberto!', 'ok');
     } catch (e) { toast('Não consegui abrir este arquivo.', 'error'); }
   } });
-  const item = (ic, t, desc, fn) => h('button', { class: 'menu-item', onclick: () => { fn(); } }, h('span', { class: 'mi' }, ic), h('span', {}, h('b', {}, t), h('small', {}, desc)));
+  const item = (ic, t, desc, fn) => h('button', { class: 'menu-item', onclick: () => { fn(); } }, h('span', { class: 'mi' }, icon(ic, 19)), h('span', {}, h('b', {}, t), h('small', {}, desc)));
   const body = h('div', { class: 'menu' },
-    item('🆕', 'Novo projeto', 'Começar do zero', async () => { if (await confirmBox('Começar um projeto novo? O atual será substituído (salve antes se quiser).')) { replaceProject(newProject()); afterLoad(); m.close(); } }),
-    item('🏡', 'Casa de exemplo', 'Sobrado pronto para explorar', async () => { if (await confirmBox('Carregar a casa de exemplo? O projeto atual será substituído.')) { loadDemo(); afterLoad(); m.close(); } }),
-    item('💾', 'Salvar arquivo', 'Baixa um .casa.json com tudo (inclusive fotos)', () => { saveFile(); m.close(); }),
-    item('📂', 'Abrir arquivo', 'Carrega um .casa.json', () => fileIn.click()),
-    item('📸', 'Exportar imagem', 'PNG da visão atual', () => { savePhoto(); m.close(); }),
-    item('🧊', 'Exportar 3D (.glb)', 'Para Blender, SketchUp, visualizadores 3D', () => { exportGLB(); m.close(); }),
-    item('📐', 'Planta baixa', 'Decalque de imagem ou construção com IA', () => { m.close(); openPlanModal(); }),
-    item('🌳', 'Tamanho do terreno', `Atual: ${S.data.lot.w} × ${S.data.lot.d} m`, async () => { m.close(); lotDialog(); }),
-    item('⌨️', 'Ajuda e atalhos', 'Como usar', () => { m.close(); showHelp(); }),
+    item('newFile', 'Novo projeto', 'Começar do zero', async () => { if (await confirmBox('Começar um projeto novo? O atual será substituído (salve antes se quiser).')) { replaceProject(newProject()); afterLoad(); m.close(); } }),
+    item('house', 'Casa de exemplo', 'Sobrado pronto para explorar', async () => { if (await confirmBox('Carregar a casa de exemplo? O projeto atual será substituído.')) { loadDemo(); afterLoad(); m.close(); } }),
+    item('save', 'Salvar arquivo', 'Baixa um .casa.json com tudo (inclusive fotos)', () => { saveFile(); m.close(); }),
+    item('open', 'Abrir arquivo', 'Carrega um .casa.json', () => fileIn.click()),
+    item('imageDown', 'Exportar imagem', 'PNG da visão atual', () => { savePhoto(); m.close(); }),
+    item('box', 'Exportar 3D (.glb)', 'Para Blender, SketchUp, visualizadores 3D', () => { exportGLB(); m.close(); }),
+    item('plan', 'Planta baixa', 'Decalque de imagem ou construção com IA', () => { m.close(); openPlanModal(); }),
+    item('lot', 'Tamanho do terreno', `Atual: ${S.data.lot.w} × ${S.data.lot.d} m`, async () => { m.close(); lotDialog(); }),
+    item('keyboard', 'Ajuda e atalhos', 'Como usar', () => { m.close(); showHelp(); }),
     fileIn);
   const nameIn = h('input', { value: S.data.name, onchange: (e) => edit((d) => { d.name = e.target.value || 'Minha Casa'; }) });
   const m = modal('Menu', h('div', {}, h('label', { class: 'field wide' }, h('span', {}, 'Nome do projeto'), nameIn), body), { cls: 'small' });

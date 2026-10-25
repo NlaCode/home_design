@@ -75,3 +75,15 @@ Em `src/tools.js`, crie `tools.minha = { hint, down(e), move(e), up(e), key(e), 
 - `onlyVisible: false` na exportação GLB: andares ocultos também vão para o arquivo.
 - Câmera: `camera.js` intercepta o clique com Espaço e o deslize lateral da roda **na fase de captura** (`capture: true` + `stopImmediatePropagation`), antes das ferramentas e do OrbitControls. Ao adicionar atalhos com Espaço ou com a roda, verifique esse módulo.
 - Shift + setas giram a câmera; por isso `keyboardCamera` (em `world.js`) só anda com as setas quando o Shift não está pressionado.
+
+## Regras de design da interface
+
+- **Ícones:** use `icon('nome')` de `src/icons.js` (Lucide) em botões e controles; emoji só como conteúdo, nunca em controles. Novo ícone: importe do `lucide` e adicione ao mapa `SET`.
+- **Botão só com ícone** precisa de `aria-label` e `title`; botões que ligam/desligam algo usam `aria-pressed`.
+- **Tokens de CSS** (`style.css`, `:root`): `--ctl` (altura mínima dos controles, 34px), `--r-sm` / `--r-md` (cantos), `--muted` (texto secundário com contraste AA), `--green-ink`. Não use cores soltas: use os tokens, que já têm versão clara e escura.
+- **Superfícies neutras:** barra superior, diálogos e painéis são brancos ou escuros; o azul fica só para ação principal e item selecionado.
+- **Ferramentas agrupadas** com separadores (`'-'` em `BUILD_TOOLS`); ações destrutivas usam a classe `danger`.
+- **Diálogos** (`modal()` em `dom.js`) já têm `role="dialog"`, foco inicial, Tab preso dentro e foco devolvido ao fechar.
+- **Teclado:** `:focus-visible` mostra o contorno azul; não remova `outline`.
+- **Movimento:** animações respeitam `prefers-reduced-motion`.
+- **Celular (≤ 760px):** a dica do rodapé (`#hint`) some e o controle de câmera fica compacto; teste com a largura de 375px.

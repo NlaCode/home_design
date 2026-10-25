@@ -15,4 +15,6 @@ Construtor de casas 3D no estilo The Sims 4 (three.js), interface e documentaç�
 - Dados em metros; interface em cm (`measure()` / `cmField()` em `ui.js`). Altura de parede guardada = visível + 0,12 (`wallVisibleH` / `heightToWallH`).
 - Pisos: usar `src/floors.js` (ladrilhos parciais).
 - Cores: `colorRow()` / `matPicker()` já incluem HEX e cores recentes.
+- Interface: ícones via `icon()` de `src/icons.js` (Lucide), nunca emoji em controles; usar os tokens de `style.css` (`--ctl`, `--r-sm`, `--r-md`); botão só com ícone leva `aria-label`. Detalhes em docs/05.
+- Git: https://github.com/NlaCode/home_design.git (branch `main`); commit e push a cada rodada.
 - Depois de mudar o app: compilar, testar no navegador embutido, republicar `online/CasaSim.html` no Artifact https://claude.ai/artifact/EHCqXFG5Y9VJNTXmymyUDt e atualizar `docs/` se o comportamento mudou.

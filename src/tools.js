@@ -826,7 +826,7 @@ export function initTools() {
   cv.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || W.walking) return;
     downOnCanvas = true;
-    cv.setPointerCapture(e.pointerId);
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
     T.current?.down?.(e);
   });
   cv.addEventListener('pointermove', (e) => {

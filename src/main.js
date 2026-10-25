@@ -10,6 +10,7 @@ import { openPhotoModal } from './photo.js';
 import { loadDemo } from './demo.js';
 import { bus } from './bus.js';
 import { h, modal, toast, $ } from './dom.js';
+import { icon } from './icons.js';
 
 async function boot() {
   initWorld($('#stage'));
@@ -39,13 +40,13 @@ async function boot() {
 }
 
 function welcome() {
-  const m = modal('Bem-vindo(a) ao CasaSim! 🏡', h('div', { class: 'welcome' },
+  const m = modal('Bem-vindo(a) ao CasaSim', h('div', { class: 'welcome' },
     h('p', {}, 'Monte sua casa como no The Sims: desenhe cômodos, coloque portas e janelas, empilhe andares, mobilie, pinte — e transforme ', h('b', {}, 'fotos em objetos 3D'), '.'),
     h('div', { class: 'wgrid' },
-      h('div', {}, h('span', {}, '🔨'), h('b', {}, 'Construir'), h('small', {}, 'Cômodos, paredes, pisos, telhados, escadas')),
-      h('div', {}, h('span', {}, '🛋️'), h('b', {}, 'Mobiliar'), h('small', {}, '80+ móveis com cores editáveis')),
-      h('div', {}, h('span', {}, '🎨'), h('b', {}, 'Pintar'), h('small', {}, 'Tintas, azulejos, tijolos, madeira…')),
-      h('div', {}, h('span', {}, '📷'), h('b', {}, 'Criar com Foto'), h('small', {}, 'Sua foto vira objeto, textura ou planta'))),
+      h('div', {}, h('span', {}, icon('build', 22)), h('b', {}, 'Construir'), h('small', {}, 'Cômodos, paredes, pisos, telhados, escadas')),
+      h('div', {}, h('span', {}, icon('buy', 22)), h('b', {}, 'Mobiliar'), h('small', {}, '100+ móveis com cores e medidas reais')),
+      h('div', {}, h('span', {}, icon('paint', 22)), h('b', {}, 'Pintar'), h('small', {}, 'Tintas, azulejos, tijolos, madeira…')),
+      h('div', {}, h('span', {}, icon('photo', 22)), h('b', {}, 'Criar com Foto'), h('small', {}, 'Sua foto vira objeto, textura ou planta'))),
     h('p', { class: 'muted' }, 'Carregamos um sobrado de exemplo para você explorar. Para girar a câmera use o controle no canto inferior direito, Q / E, Espaço + arrastar ou o botão direito do mouse. A roda dá zoom.'),
     h('div', { class: 'row end' },
       h('button', { class: 'btn', onclick: () => { m.close(); showHelp(); } }, 'Ver ajuda'),

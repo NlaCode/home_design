@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { W, focusOn } from './world.js';
 import { S } from './state.js';
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { clamp } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -146,13 +147,13 @@ function buildWidget(stage) {
   pad.addEventListener('pointercancel', end);
   pad.addEventListener('dblclick', resetAngle);
 
-  const rotL = holdBtn('⟲', 'Girar para a esquerda (Q)', () => { anim.az += STEP; }, (on) => { hold.az = on ? 1.5 : 0; });
-  const rotR = holdBtn('⟳', 'Girar para a direita (E)', () => { anim.az -= STEP; }, (on) => { hold.az = on ? -1.5 : 0; });
-  const up = holdBtn('▲', 'Inclinar: ver mais de cima (Shift+↑)', () => { anim.pol -= 0.2; }, (on) => { hold.pol = on ? -0.9 : 0; });
-  const down = holdBtn('▼', 'Inclinar: ver mais de lado (Shift+↓)', () => { anim.pol += 0.2; }, (on) => { hold.pol = on ? 0.9 : 0; });
-  const zin = holdBtn('+', 'Aproximar (Z)', () => { anim.zoom *= 0.75; }, (on) => { hold.zoom = on ? -1.2 : 0; });
-  const zout = holdBtn('−', 'Afastar (X)', () => { anim.zoom /= 0.75; }, (on) => { hold.zoom = on ? 1.2 : 0; });
-  const center = h('button', { class: 'cam-btn', type: 'button', title: 'Centralizar na casa', 'aria-label': 'Centralizar na casa', onclick: centerHouse }, '⌖');
+  const rotL = holdBtn(icon('rotL', 18), 'Girar para a esquerda (Q)', () => { anim.az += STEP; }, (on) => { hold.az = on ? 1.5 : 0; });
+  const rotR = holdBtn(icon('rotR', 18), 'Girar para a direita (E)', () => { anim.az -= STEP; }, (on) => { hold.az = on ? -1.5 : 0; });
+  const up = holdBtn(icon('up', 16), 'Inclinar: ver mais de cima (Shift+↑)', () => { anim.pol -= 0.2; }, (on) => { hold.pol = on ? -0.9 : 0; });
+  const down = holdBtn(icon('down', 16), 'Inclinar: ver mais de lado (Shift+↓)', () => { anim.pol += 0.2; }, (on) => { hold.pol = on ? 0.9 : 0; });
+  const zin = holdBtn(icon('plus', 16), 'Aproximar (Z)', () => { anim.zoom *= 0.75; }, (on) => { hold.zoom = on ? -1.2 : 0; });
+  const zout = holdBtn(icon('minus', 16), 'Afastar (X)', () => { anim.zoom /= 0.75; }, (on) => { hold.zoom = on ? 1.2 : 0; });
+  const center = h('button', { class: 'cam-btn', type: 'button', title: 'Centralizar na casa', 'aria-label': 'Centralizar na casa', onclick: centerHouse }, icon('center', 16));
 
   el = h('div', { id: 'camctl', role: 'group', 'aria-label': 'Câmera' },
     h('div', { class: 'cam-row' }, rotL, pad, rotR),

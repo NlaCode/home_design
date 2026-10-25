@@ -35,7 +35,7 @@ export function openPhotoModal(initialFile) {
     cutAsset: null, srcAsset: null, depthFn: null,
   };
   const body = h('div', { class: 'photo-grid' });
-  const m = modal('📷 Criar objeto a partir de foto', body, { cls: 'wide', sticky: true, onClose: cleanup });
+  const m = modal('Criar objeto a partir de foto', body, { cls: 'wide', sticky: true, onClose: cleanup });
   P.modal = m;
 
   // ---- coluna esquerda ----
@@ -366,7 +366,7 @@ export function openPhotoModal(initialFile) {
 export function openPlanModal() {
   const st = { url: null, img: null, w: 12, opacity: 0.6, notes: '' };
   const body = h('div', { class: 'plan-modal' });
-  const m = modal('📐 Planta baixa a partir de imagem', body, { cls: 'mid' });
+  const m = modal('Planta baixa a partir de imagem', body, { cls: 'mid' });
   const fileIn = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: async () => { const f = fileIn.files[0]; if (!f) return; st.url = await readFileAsDataURL(f); st.img = await loadImage(st.url); prev.src = st.url; prev.style.display = 'block'; } });
   const prev = h('img', { class: 'plan-prev', style: { display: 'none' } });
   body.append(

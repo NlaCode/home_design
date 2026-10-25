@@ -56,3 +56,8 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - Testes por script: soltar uma imagem gerada em canvas para testar "Criar com Foto" (fundo removido, recorte, volume, móvel do catálogo); medidas exatas (cômodo 345 × 280 cm conferido com 3,450 × 2,800 m nos dados); HEX `#C0392B` aplicado e salvo nas recentes; largura de sofá 220 → 250 cm.
 - Console do navegador sem erros ao final.
 - Não testado com chave real: "Modelar com IA" e "Planta com IA". Downloads (salvar/exportar) revisados no código, sem baixar arquivos.
+
+## 6. Revisão de design (versão 6)
+
+- Pedido: usar o Mobbin como referência de boas práticas. O conector do Mobbin respondeu que exige plano pago, então a revisão seguiu padrões consolidados de apps de criação (Figma, Canva, The Sims 4, SketchUp) e as diretrizes WCAG 2.1 AA.
+- Mudanças: ícones Lucide no lugar de emojis nos controles; barra superior neutra; ferramentas agrupadas; ícones mais claros para os modos de parede; contraste do texto secundário corrigido; contorno de foco para teclado; diálogos acessíveis; respeito a "reduzir movimento"; painel de objeto reordenado (ações → medidas → cores); ícone de busca no catálogo; ajuste do celular.
