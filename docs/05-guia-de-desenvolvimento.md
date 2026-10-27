@@ -88,6 +88,19 @@ Em `src/tools.js`, crie `tools.minha = { hint, down(e), move(e), up(e), key(e), 
 - **Movimento:** animações respeitam `prefers-reduced-motion`.
 - **Celular (≤ 760px):** a dica do rodapé (`#hint`) some e o controle de câmera fica compacto; teste com a largura de 375px.
 
+## Provedores de IA (src/ai.js)
+
+- `getProvider()` / `setProvider('gemini' | 'claude')`. Sem escolha salva, o padrão é `gemini`, a menos que já exista uma chave do Claude. `aiBlocked()` olha a chave do provedor escolhido (e continua bloqueando na versão online).
+- `ask({ system, content, schema, effort, maxTokens, stream, onText })` é o ponto único: `content` usa o formato do Claude (`{type:'image', source:{media_type,data}}` / `{type:'text'}`) e é convertido para o Gemini (`inline_data`/`text`). `aiAnalyzePhoto`, `aiModelObject` e `aiFloorPlan` não sabem qual provedor está ativo.
+- **Gemini:** `fetch` direto (o CORS libera `localhost` e `file://`) em `https://generativelanguage.googleapis.com/v1beta/models/<modelo>:generateContent` com o cabeçalho `x-goog-api-key`; `aiModelObject` usa `:streamGenerateContent?alt=sse` (linhas `data: {...}`) e conta as ocorrências de `"shape"` para o progresso. O esquema JSON é convertido por `toGeminiSchema()` (tipos em maiúsculas, sem `additionalProperties`, com `propertyOrdering`).
+- **Modelos** (`GEMINI_MODELS`, todos do plano gratuito): `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`. Se um responder 404/NOT_FOUND, tenta o próximo; o que funcionou fica em `casasim.geminimodel` e é o primeiro na vez seguinte. Para trocar a lista, edite a constante.
+- **Erros** (em português): 400/403 com chave inválida, 429 (limite do plano gratuito), `MAX_TOKENS`, `SAFETY`/`blockReason` (recusa) e falha de rede. A chave nunca entra em mensagens nem em logs.
+- **localStorage:** `casasim.ai.provider`, `casasim.apikey` (Claude), `casasim.geminikey`, `casasim.geminimodel`.
+- **Interface:** `aiKeyBlock()` em `photo.js` (seletor Gemini/Claude com `aria-pressed`, campo da chave, link do console e avisos de privacidade) é usado pela janela de foto e pela de planta. O aviso de que o plano gratuito do Google pode usar o conteúdo para melhorar seus produtos fica sempre visível com o Gemini.
+- O Gemini gratuito tem limites de uso e envia o conteúdo ao Google; o Claude é pago. Nunca faça chamadas reais em testes (veja abaixo).
+
 ## Testar a IA sem gastar
 
-No console do navegador, defina `CasaSim.fakeAI = { analise: {...}, modelo: {...} }`. Enquanto existir, `aiAnalyzePhoto` devolve `fakeAI.analise` e `aiModelObject` devolve `fakeAI.modelo` (mesmo formato dos esquemas em `src/ai.js`), sem chave de API e sem chamar a rede. `delete CasaSim.fakeAI` volta ao normal.
+No console do navegador, defina `CasaSim.fakeAI = { analise: {...}, modelo: {...}, plano: {...} }`. Enquanto existir, `aiAnalyzePhoto` devolve `fakeAI.analise`, `aiModelObject` devolve `fakeAI.modelo` e `aiFloorPlan` devolve `fakeAI.plano` (mesmo formato dos esquemas em `src/ai.js`), com qualquer provedor, sem chave e sem chamar a rede (o bloco de chave some). `delete CasaSim.fakeAI` volta ao normal.
+
+Para testar o caminho real sem gastar cota, troque `window.fetch` por um *stub* que registre a requisição (URL, cabeçalho `x-goog-api-key`, corpo) e devolva uma resposta Gemini pronta (JSON em `candidates[0].content.parts[].text`, ou linhas SSE para o streaming); use uma chave falsa.

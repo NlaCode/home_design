@@ -8,7 +8,7 @@ import { buildCustom } from './objects.js';
 import { bus } from './bus.js';
 import { uid, loadImage, readFileAsDataURL, clamp, BASE, LEVEL_H } from './util.js';
 import { toCanvas, removeBackgroundAuto, dominantColors, traceContour, heightMap, canvasToDataURL, centerSquare, aiRemoveBackground, aiDepth, hasAlpha, cloneCanvas, maskStats } from './imaging.js';
-import { aiModelObject, aiFloorPlan, aiAnalyzePhoto, aiBlocked, getKey, setKey } from './ai.js';
+import { aiModelObject, aiFloorPlan, aiAnalyzePhoto, aiBlocked, getProvider, setProvider, getActiveKey, setActiveKey } from './ai.js';
 import { TEX, invalidateTexture } from './textures.js';
 import { addOpeningDef } from './build.js';
 import { T } from './tools.js';
@@ -28,9 +28,30 @@ const KINDS = [
   { id: 'box', ic: 'box', icon: '', name: 'Bloco com foto', desc: 'Caixa com a foto na frente: armários, geladeiras, estantes, eletrodomésticos.' },
   { id: 'panel', ic: 'decor', icon: '', name: 'Quadro / Painel', desc: 'Foto emoldurada para pendurar na parede (quadros, pôsteres, TVs).' },
   { id: 'rug', ic: 'floor', icon: '', name: 'Tapete', desc: 'A foto vira um tapete no chão.' },
-  { id: 'ai', ic: 'sparkles', icon: '', name: 'Modelar com IA', desc: 'O Claude analisa a foto (ou um texto) e monta o objeto em 3D peça por peça.' },
+  { id: 'ai', ic: 'sparkles', icon: '', name: 'Modelar com IA', desc: 'A IA analisa a foto (ou um texto) e monta o objeto em 3D peça por peça.' },
   { id: 'texture', ic: 'wall', icon: '', name: 'Textura', desc: 'Usa a foto como revestimento de parede, piso ou telhado.' },
 ];
+
+const who = () => (getProvider() === 'gemini' ? 'Gemini' : 'Claude');
+
+// Bloco compartilhado (janela de foto e de planta): provedor + chave. Devolve uma lista de nós.
+function aiKeyBlock(onChange) {
+  if (window.CASASIM_ONLINE || window.CasaSim?.fakeAI) return [];
+  const prov = getProvider();
+  const gem = prov === 'gemini';
+  const seg = h('div', { class: 'seg ai-prov', role: 'group', 'aria-label': 'Provedor de IA' },
+    ...[['gemini', 'Gemini (grátis)'], ['claude', 'Claude (pago)']].map(([v, t]) =>
+      h('button', { type: 'button', class: prov === v ? 'on' : '', 'aria-pressed': String(prov === v), onclick: () => { if (prov !== v) { setProvider(v); onChange(); } } }, t)));
+  const keyIn = h('input', { type: 'password', value: getActiveKey(), placeholder: gem ? 'AIza...' : 'sk-ant-...', autocomplete: 'off', oninput: (e) => setActiveKey(e.target.value), onchange: (e) => { setActiveKey(e.target.value); onChange(); } });
+  const link = h('a', { href: gem ? 'https://aistudio.google.com/apikey' : 'https://console.anthropic.com', target: '_blank', rel: 'noopener' }, gem ? 'aistudio.google.com/apikey' : 'console.anthropic.com');
+  return [
+    seg,
+    h('label', { class: 'field wide' }, h('span', {}, gem ? 'Chave do Gemini' : 'Chave da API do Claude'), keyIn),
+    h('div', { class: 'muted small' }, 'Crie a chave em ', link, gem ? ' (sem cartão).' : '.'),
+    gem ? h('div', { class: 'muted small' }, 'No plano gratuito o Google pode usar o conteúdo enviado para melhorar seus produtos.') : null,
+    h('div', { class: 'muted small' }, 'A chave fica salva só neste navegador e é enviada apenas para ' + (gem ? 'a API do Google.' : 'a API da Anthropic.')),
+  ];
+}
 
 let P = null;
 let tmpN = 0;
@@ -215,15 +236,10 @@ export function openPhotoModal(initialFile) {
     P.d = 0.15;
   }
 
-  // campo da chave da API (reaproveita getKey/setKey); só aparece quando falta a chave
+  // provedor + chave (aiKeyBlock); sempre visível, para poder trocar de provedor
   function keyField(fromAnalysis = false) {
-    if (window.CASASIM_ONLINE || window.CasaSim?.fakeAI) return [];
     if (fromAnalysis && (P.kind === 'ai' || P.kind === 'opening')) return []; // o painel de ajustes já mostra o campo
-    const keyIn = h('input', { type: 'password', value: getKey(), placeholder: 'sk-ant-...', onchange: (e) => { setKey(e.target.value); renderOpts(); renderAnalysis(); renderWarn(); } });
-    return [
-      h('label', { class: 'field wide' }, h('span', {}, 'Chave da API do Claude'), keyIn),
-      h('div', { class: 'muted small' }, 'A chave fica salva só neste navegador e é enviada apenas para a API da Anthropic. Crie em console.anthropic.com.'),
-    ];
+    return aiKeyBlock(() => { renderOpts(); renderAnalysis(); renderWarn(); });
   }
 
   function applyKindDefaults() {
@@ -330,7 +346,7 @@ export function openPhotoModal(initialFile) {
     const why = aiBlocked();
     anBox.append(
       h('button', { class: 'btn primary big an-btn', disabled: !!why, onclick: runAnalysis }, icon('sparkles', 18), 'Analisar foto com IA'),
-      h('div', { class: 'muted small' }, why || 'O Claude olha a foto, lista o que há nela e diz o que vale recriar. Escolha um item e ele já vai para o modo certo.'),
+      h('div', { class: 'muted small' }, why || 'A IA olha a foto, lista o que há nela e diz o que vale recriar. Escolha um item e ele já vai para o modo certo.'),
       ...keyField(true));
     if (P.analysis) {
       const { cena, itens } = P.analysis;
@@ -356,7 +372,7 @@ export function openPhotoModal(initialFile) {
     if (!P.src) return;
     const why = aiBlocked();
     if (why) { toast(why, 'warn', 4500); return; }
-    const b = busy('O Claude está olhando a foto…');
+    const b = busy(`O ${who()} está olhando a foto…`);
     try {
       const imageB64 = cloneCanvas(P.src, 1024).toDataURL('image/jpeg', 0.88).split(',')[1];
       const r = await aiAnalyzePhoto({ imageB64, mediaType: 'image/jpeg' });
@@ -420,7 +436,7 @@ export function openPhotoModal(initialFile) {
     if (why) { toast(why, 'warn'); return; }
     if (!P.src && !P.text) { toast('Envie uma foto ou escreva uma descrição.', 'warn'); return; }
     const opening = P.kind === 'opening';
-    const b = busy('O Claude está analisando e modelando… (pode levar até 1–2 min)');
+    const b = busy(`O ${who()} está analisando e modelando… (pode levar até 1–2 min)`);
     try {
       let imageB64 = null;
       if (P.src) { const c = cloneCanvas(work(), 1024); imageB64 = c.toDataURL('image/jpeg', 0.88).split(',')[1]; }
@@ -429,7 +445,7 @@ export function openPhotoModal(initialFile) {
         const medidas = `${P.openKind === 'window' ? 'janela' : 'porta'} de ${Math.round(P.w * 100)} cm de largura por ${Math.round(P.h * 100)} cm de altura`;
         alvo = alvo ? `${alvo}. Medidas da abertura: ${medidas}` : `a ${medidas}`;
       }
-      const r2 = await aiModelObject({ imageB64, mediaType: 'image/jpeg', text: P.text, alvo, comoAbertura: opening, onProgress: (msg) => b.set(`O Claude está modelando… ${msg}`) });
+      const r2 = await aiModelObject({ imageB64, mediaType: 'image/jpeg', text: P.text, alvo, comoAbertura: opening, onProgress: (msg) => b.set(`O ${who()} está modelando… ${msg}`) });
       P.ai = r2;
       if (!P.alvo) P.name = r2.name || P.name;
       if (opening) { P.d = r2.depth || P.d; if (!P.openSet) { P.w = r2.width; P.h = r2.height; } }
@@ -575,6 +591,9 @@ export function openPlanModal() {
   const m = modal('Planta baixa a partir de imagem', body, { cls: 'mid' });
   const fileIn = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: async () => { const f = fileIn.files[0]; if (!f) return; st.url = await readFileAsDataURL(f); st.img = await loadImage(st.url); prev.src = st.url; prev.style.display = 'block'; } });
   const prev = h('img', { class: 'plan-prev', style: { display: 'none' } });
+  const keyBox = h('div', { class: 'ai-key' });
+  const fillKey = () => { keyBox.replaceChildren(...aiKeyBlock(fillKey).filter(Boolean)); };
+  fillKey();
   body.append(
     h('p', {}, 'Envie a imagem de uma planta (foto, print ou PDF exportado como imagem). Você pode usá-la como ', h('b', {}, 'decalque'), ' para desenhar as paredes por cima, ou pedir para a ', h('b', {}, 'IA construir'), ' a casa automaticamente.'),
     h('button', { class: 'btn', onclick: () => fileIn.click() }, '📁 Escolher imagem'), fileIn, prev,
@@ -584,8 +603,8 @@ export function openPlanModal() {
         h('label', { class: 'field' }, h('span', {}, 'Transparência'), h('input', { type: 'range', min: 0.1, max: 1, step: 0.05, value: st.opacity, oninput: (e) => (st.opacity = +e.target.value) })),
         h('button', { class: 'btn primary', onclick: underlay }, 'Colocar no chão do andar atual'),
         h('button', { class: 'btn', onclick: () => { edit((d) => { d.underlay = null; }); toast('Decalque removido.'); } }, 'Remover decalque')),
-      h('div', { class: 'step' }, h('h4', {}, 'Construir com IA (Claude)'),
-        h('label', { class: 'field' }, h('span', {}, 'Chave da API'), h('input', { type: 'password', value: getKey(), placeholder: 'sk-ant-...', onchange: (e) => setKey(e.target.value) })),
+      h('div', { class: 'step' }, h('h4', {}, 'Construir com IA'),
+        keyBox,
         h('label', { class: 'field' }, h('span', {}, 'Observações (opcional)'), h('textarea', { rows: 2, placeholder: 'Ex.: a casa tem 10 x 12 m', oninput: (e) => (st.notes = e.target.value) })),
         h('button', { class: 'btn primary', onclick: aiBuild }, '✨ Construir a partir da planta'))));
 
@@ -600,10 +619,10 @@ export function openPlanModal() {
 
   async function aiBuild() {
     if (!st.img) { toast('Escolha uma imagem primeiro.', 'warn'); return; }
-    if (!getKey()) { toast('Cole sua chave da API do Claude.', 'warn'); return; }
+    { const why = aiBlocked(); if (why) { toast(why, 'warn', 4500); return; } }
     const lev = getLevel(S.level);
     if (lev.walls.length && !(await confirmBox('O andar atual já tem paredes. A planta gerada será adicionada junto. Continuar?'))) return;
-    const b = busy('O Claude está lendo a planta e montando a casa… (1–3 min)');
+    const b = busy(`O ${who()} está lendo a planta e montando a casa… (1–3 min)`);
     try {
       const c = toCanvas(st.img, 1568);
       const plan = await aiFloorPlan({ imageB64: c.toDataURL('image/jpeg', 0.9).split(',')[1], mediaType: 'image/jpeg', notes: st.notes });

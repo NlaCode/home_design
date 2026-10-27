@@ -129,4 +129,4 @@ Itens com `stairs: 'reta' | 'caracol'` no catálogo abrem automaticamente os lad
 
 - **Autosave:** 0,8 s após cada mudança, em IndexedDB (`casasim` → `kv` → `autosave`), incluindo só as imagens em uso.
 - **Arquivo:** `.casa.json` (Menu → Salvar arquivo) com dados + imagens.
-- **Preferências locais:** chave da API (`casasim.apikey`) e cores recentes (`casasim.recentes`) em localStorage.
+- **Preferências locais** (localStorage): provedor de IA (`casasim.ai.provider`), chaves (`casasim.apikey` do Claude, `casasim.geminikey` do Gemini), modelo do Gemini que funcionou (`casasim.geminimodel`), cores recentes (`casasim.recentes`), luzes acesas (`casasim.lightsOn`) e visual realista (`casasim.realista`).

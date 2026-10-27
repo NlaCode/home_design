@@ -32,10 +32,10 @@ ARQUITETURA/
 | `ui.js` | Interface: barra superior, barra de ferramentas, painel inferior (opções/catálogo/pintura), painel de propriedades, menu, ajuda |
 | `photo.js` | Janela "Criar com Foto" e "Planta baixa" (decalque ou IA) |
 | `imaging.js` | Processamento de imagem: remoção de fundo, cores dominantes, contorno (silhueta), mapa de altura, IA no navegador (via CDN) |
-| `ai.js` | Integração com a API do Claude (modelar objeto, ler planta baixa) com saída em JSON estruturado |
+| `ai.js` | Integração com IA em JSON estruturado, com dois provedores (Gemini grátis e Claude pago): modelar objeto, analisar foto, ler planta baixa |
 | `camera.js` | Controles extras de câmera: painel na tela (bússola, girar 45°, inclinar, zoom, centralizar), Espaço + arrastar, Shift + setas, deslize lateral no touchpad |
 | `world.js` (render) | Ambiente PMREM, `W.lightsOn` (luzes de dia), `W.realista` (EffectComposer + GTAOPass), `renderFrame()` |
-| `ai.js` | Chamadas ao Claude: `aiAnalyzePhoto()` (o que há na foto), `aiModelObject()` (peças 3D, em streaming) e `aiFloorPlan()`; gancho `window.CasaSim.fakeAI` para testar sem gastar |
+| `ai.js` | Camada de provedores (`getProvider`/`setProvider`, `ask()` roteia para Gemini via `fetch` ou Claude via SDK; `toGeminiSchema()`) e chamadas: `aiAnalyzePhoto()` (o que há na foto), `aiModelObject()` (peças 3D, em streaming) e `aiFloorPlan()`; gancho `window.CasaSim.fakeAI` para testar sem gastar (vale para os dois provedores) |
 | `icons.js` | Ícones da interface (biblioteca Lucide, pacote `lucide`): `icon(nome, tamanho)` devolve um `<svg>` decorativo; inclui ícone próprio de escada |
 | `walk.js` | Modo Passear: primeira pessoa, colisão com paredes, portas, escadas |
 | `demo.js` | Casa de exemplo (sobrado 12 × 10 m) |

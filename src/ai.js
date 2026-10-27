@@ -1,21 +1,48 @@
-// Integração opcional com a API do Claude (chave do próprio usuário, guardada só neste navegador)
+// Integração opcional com IA (chave do próprio usuário, guardada só neste navegador).
+// Dois provedores: Gemini (Google, plano gratuito) e Claude (Anthropic, pago).
 import Anthropic from '@anthropic-ai/sdk';
 
 const MODEL = 'claude-opus-5-5';
 
-// Gancho de teste (sem gastar): no console, defina CasaSim.fakeAI = { analise: {...}, modelo: {...} }
-// e as funções de IA devolvem esses objetos em vez de chamar a API. Ver docs/05-guia-de-desenvolvimento.md.
+// Gemini: modelos gratuitos, do mais capaz ao mais leve. Usa o primeiro que a conta aceitar.
+export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+// Gancho de teste (sem gastar): no console, defina CasaSim.fakeAI = { analise: {...}, modelo: {...}, plano: {...} }
+// e as funções de IA devolvem esses objetos em vez de chamar a API (vale para os dois provedores).
+// Ver docs/05-guia-de-desenvolvimento.md.
 const fake = (k) => window.CasaSim?.fakeAI?.[k];
 const KEY = 'casasim.apikey';
+const GKEY = 'casasim.geminikey';
+const PKEY = 'casasim.ai.provider';
+const GMODEL = 'casasim.geminimodel';
 
-export const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
-export const setKey = (k) => { try { localStorage.setItem(KEY, k.trim()); } catch { /* sem armazenamento */ } };
+const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+
+export const getKey = () => lsGet(KEY);
+export const setKey = (k) => lsSet(KEY, k.trim());
+export const getGeminiKey = () => lsGet(GKEY);
+export const setGeminiKey = (k) => lsSet(GKEY, k.trim());
+
+/** 'gemini' | 'claude'. Sem escolha salva: Gemini, a menos que já exista uma chave do Claude. */
+export function getProvider() {
+  const p = lsGet(PKEY);
+  if (p === 'gemini' || p === 'claude') return p;
+  return getKey() ? 'claude' : 'gemini';
+}
+export const setProvider = (p) => { if (p === 'gemini' || p === 'claude') lsSet(PKEY, p); };
+/** Chave do provedor selecionado. */
+export const getActiveKey = () => (getProvider() === 'gemini' ? getGeminiKey() : getKey());
+export const setActiveKey = (k) => (getProvider() === 'gemini' ? setGeminiKey(k) : setKey(k));
 
 /** Texto explicando por que a IA não pode ser usada agora, ou '' quando está liberada. */
 export function aiBlocked() {
   if (window.CasaSim?.fakeAI) return '';
   if (window.CASASIM_ONLINE) return 'A IA só funciona no arquivo CasaSim.html no seu computador (a versão online não permite).';
-  if (!getKey()) return 'Cole sua chave da API do Claude para usar a IA.';
+  if (!getActiveKey()) return getProvider() === 'gemini'
+    ? 'Cole sua chave do Gemini (grátis, no Google AI Studio) para usar a IA.'
+    : 'Cole sua chave da API do Claude para usar a IA.';
   return '';
 }
 
@@ -26,9 +53,12 @@ function client() {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 }
 
+const MSG_BIG = 'A resposta da IA ficou grande demais. Tente um objeto mais simples.';
+const MSG_REFUSAL = 'A IA recusou este pedido. Tente outra imagem ou descrição.';
+
 // Envia a requisição com fallback de servidor; se a conta não aceitar o beta, repete sem ele.
 // stream: true usa streaming (respostas longas); onText(textoParcial) é chamado a cada trecho.
-async function ask({ system, content, schema, effort = 'medium', maxTokens = 16000, stream = false, onText }) {
+async function askClaude({ system, content, schema, effort, maxTokens, stream, onText }) {
   const c = client();
   const base = {
     model: MODEL,
@@ -53,10 +83,134 @@ async function ask({ system, content, schema, effort = 'medium', maxTokens = 160
     else if (e instanceof Anthropic.APIConnectionError) throw new Error('Sem conexão com a API do Claude.');
     else throw e;
   }
-  if (res.stop_reason === 'refusal') throw new Error('A IA recusou este pedido. Tente outra imagem ou descrição.');
-  if (res.stop_reason === 'max_tokens') throw new Error('A resposta da IA ficou grande demais. Tente um objeto mais simples.');
+  if (res.stop_reason === 'refusal') throw new Error(MSG_REFUSAL);
+  if (res.stop_reason === 'max_tokens') throw new Error(MSG_BIG);
   const txt = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   return JSON.parse(txt);
+}
+
+// ---------------- Gemini ----------------
+
+/** JSON Schema -> subconjunto aceito pelo Gemini (tipos em maiúsculas, sem additionalProperties etc.). */
+export function toGeminiSchema(s) {
+  if (!s || typeof s !== 'object') return s;
+  const o = {};
+  if (s.type) o.type = String(s.type).toUpperCase();
+  if (s.description) o.description = s.description;
+  if (s.enum) o.enum = s.enum.slice();
+  if (s.required) o.required = s.required.slice();
+  if (s.items) o.items = toGeminiSchema(s.items);
+  if (s.properties) {
+    o.properties = {};
+    for (const [k, v] of Object.entries(s.properties)) o.properties[k] = toGeminiSchema(v);
+    const keys = Object.keys(s.properties);
+    const req = (s.required || []).filter((k) => keys.includes(k));
+    o.propertyOrdering = [...req, ...keys.filter((k) => !req.includes(k))];
+  }
+  return o;
+}
+
+// formato do Claude (usado pelas funções abaixo) -> partes do Gemini
+const toGeminiParts = (content) => content.map((b) => (b.type === 'image'
+  ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } }
+  : { text: b.text }));
+
+const hideKey = (t, key) => (key ? String(t).split(key).join('***') : String(t));
+
+// Lê a resposta em SSE ("data: {...}"), acumulando o texto; onText(textoAcumulado) a cada trecho.
+async function readSSE(res, onText) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', raw = '', text = '', finish = '', block = '';
+  const feed = (line) => {
+    line = line.trim();
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let j; try { j = JSON.parse(data); } catch { return; }
+    take(j);
+  };
+  const take = (j) => {
+    block = j.promptFeedback?.blockReason || block;
+    const cand = j.candidates?.[0];
+    if (cand?.finishReason) finish = cand.finishReason;
+    const t = (cand?.content?.parts || []).map((p) => p.text || '').join('');
+    if (t) { text += t; onText?.(text); }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = dec.decode(value, { stream: true });
+    raw += chunk;
+    buf += chunk;
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    lines.forEach(feed);
+  }
+  feed(buf + dec.decode());
+  // erro/bloqueio às vezes vem como JSON puro, sem linhas 'data:'
+  if (!text && !finish && !block) { try { [].concat(JSON.parse(raw)).forEach(take); } catch { /* não era JSON */ } }
+  return { text, finish, block };
+}
+
+async function geminiCall(model, key, body, stream, onText) {
+  let res;
+  try {
+    res = await fetch(`${GEMINI_URL}/${model}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new Error('Sem conexão com a API do Gemini.'); }
+  if (!res.ok) {
+    let msg = '', status = '';
+    try { const j = await res.json(); msg = j.error?.message || ''; status = j.error?.status || ''; } catch { /* sem corpo */ }
+    if (res.status === 404 || status === 'NOT_FOUND' || /model.*not found|not found.*model/i.test(msg)) { const e = new Error('modelo indisponível'); e.notFound = true; throw e; }
+    if (res.status === 429) throw new Error('Limite do plano gratuito do Gemini atingido. Tente de novo em alguns minutos.');
+    if (res.status === 403 || (res.status === 400 && /api key|API_KEY/i.test(msg + status))) throw new Error('Chave do Gemini inválida ou sem permissão.');
+    if (res.status === 400) throw new Error(`O Gemini não aceitou o pedido${msg ? `: ${hideKey(msg, key).slice(0, 160)}` : ' (erro 400).'}`);
+    throw new Error(`O Gemini está com problemas agora (erro ${res.status}). Tente de novo em instantes.`);
+  }
+  let out;
+  try {
+    if (stream) out = await readSSE(res, onText);
+    else {
+      const j = await res.json();
+      const cand = j.candidates?.[0];
+      out = { text: (cand?.content?.parts || []).map((p) => p.text || '').join(''), finish: cand?.finishReason || '', block: j.promptFeedback?.blockReason || '' };
+    }
+  } catch { throw new Error('Sem conexão com a API do Gemini.'); }
+  if (out.block) throw new Error(MSG_REFUSAL);
+  if (out.finish === 'MAX_TOKENS') throw new Error(MSG_BIG);
+  if (/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(out.finish)) throw new Error(MSG_REFUSAL);
+  return out.text;
+}
+
+async function askGemini({ system, content, schema, maxTokens, stream, onText }) {
+  if (window.CASASIM_ONLINE) throw new Error('Os recursos de IA só funcionam no arquivo CasaSim.html no seu computador.');
+  const key = getGeminiKey();
+  if (!key) throw new Error('Informe sua chave do Gemini (aistudio.google.com/apikey) para usar a IA.');
+  const body = {
+    system_instruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: toGeminiParts(content) }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema), maxOutputTokens: maxTokens },
+  };
+  // começa pelo último modelo que funcionou; se a conta não o tiver (404), tenta o próximo da lista
+  const saved = lsGet(GMODEL);
+  const order = GEMINI_MODELS.includes(saved) ? [saved, ...GEMINI_MODELS.filter((m) => m !== saved)] : GEMINI_MODELS;
+  let txt = null;
+  for (const model of order) {
+    try { txt = await geminiCall(model, key, body, stream, onText); lsSet(GMODEL, model); break; }
+    catch (e) { if (!e.notFound) throw e; }
+  }
+  if (txt === null) throw new Error('Nenhum modelo gratuito do Gemini está disponível para esta chave.');
+  try { return JSON.parse(txt); } catch { throw new Error('O Gemini devolveu uma resposta incompleta. Tente de novo.'); }
+}
+
+// Ponto único das funções de IA: roteia pelo provedor escolhido.
+async function ask({ system, content, schema, effort = 'medium', maxTokens = 16000, stream = false, onText }) {
+  const args = { system, content, schema, effort, maxTokens, stream, onText };
+  return getProvider() === 'gemini' ? askGemini(args) : askClaude(args);
 }
 
 const num = { type: 'number' };
@@ -198,6 +352,7 @@ openings: portas e janelas; "wall" é o índice (base 0) na lista walls, "positi
 rooms: retângulos aproximados de cada cômodo com nome em português e um tipo de piso adequado (banheiro/cozinha = porcelanato ou hidraulico; quartos = assoalho ou taco; área externa = deck).`;
 
 export async function aiFloorPlan({ imageB64, mediaType, notes }) {
+  if (fake('plano')) return structuredClone(fake('plano'));
   const content = [
     { type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: imageB64 } },
     { type: 'text', text: 'Converta esta planta baixa.' + (notes ? ` Observações do usuário: ${notes}` : '') },

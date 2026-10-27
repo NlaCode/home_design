@@ -38,7 +38,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 ## Foto → objeto
 
 1. Clique em **Criar com Foto** (ou arraste uma imagem para a janela).
-2. **Analisar foto com IA** (recomendado): o Claude olha a imagem, diz o que encontrou — porta, móvel, piso — com as medidas em cm, e você clica no item que quer recriar. A foto é recortada nesse item e o app já escolhe o modo certo. Precisa da chave da API (veja abaixo).
+2. **Analisar foto com IA** (recomendado): a IA olha a imagem, diz o que encontrou — porta, móvel, piso — com as medidas em cm, e você clica no item que quer recriar. A foto é recortada nesse item e o app já escolhe o modo certo. Precisa de uma chave de IA (veja abaixo).
 3. Sem IA, o fundo é removido automaticamente (há também *Remover com IA*, que baixa um modelo uma vez, ~40 MB). Se a foto for de um ambiente inteiro, o app avisa que o recorte não serve e oferece a análise.
 4. Escolha o tipo: **Porta / Janela**, **Recorte 3D**, **Volume 3D**, **Móvel do catálogo** (usa a foto como tecido/acabamento), **Bloco com foto**, **Quadro/Painel**, **Tapete**, **Textura** (para paredes e pisos) ou **Modelar com IA**.
 5. Ajuste medidas e cores e clique em **Criar e colocar na casa**. O objeto fica em *Mobiliar → Meus objetos*; portas e janelas ficam em *Construir → Portas/Janelas → Minhas portas*, prontas para colocar em qualquer parede (elas abrem o vão sozinhas).
@@ -47,7 +47,12 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 
 ### Recursos com IA (opcional)
 
-*Modelar com IA* e *Planta baixa com IA* usam o Claude. Na primeira vez o app pede uma chave da API (crie em [console.anthropic.com](https://console.anthropic.com)). A chave fica só no seu navegador e é enviada apenas para a API da Anthropic. Todo o resto funciona sem chave.
+*Analisar foto com IA*, *Modelar com IA* e *Planta baixa com IA* funcionam com dois provedores, à sua escolha no botão **Gemini (grátis) / Claude (pago)** que aparece nessas janelas:
+
+- **Gemini (Google), gratuito e sem cartão:** entre em [aistudio.google.com/apikey](https://aistudio.google.com/apikey), faça login com a conta Google, clique em *Create API key* e cole a chave no app. Os modelos Flash têm plano gratuito (com limite de uso por minuto/dia; se o limite acabar, o app avisa). Atenção: **no plano gratuito o Google pode usar o conteúdo enviado (fotos e textos) para melhorar seus produtos.**
+- **Claude (Anthropic), pago:** crie a chave em [console.anthropic.com](https://console.anthropic.com).
+
+A chave fica só no seu navegador e é enviada apenas para a API do provedor escolhido. Todo o resto funciona sem chave. A IA só funciona no arquivo `CasaSim.html` no seu computador (a versão online não permite).
 
 ## Para desenvolvedores
 
