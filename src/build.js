@@ -14,6 +14,7 @@ export const OPENINGS = {
   portagaragem: { name: 'Portão de garagem', icon: '🚗', kind: 'door', w: 2.6, h: 2.3, sill: 0, garage: true, colors: { a: '#e4e8ec', b: '#e4e8ec' } },
   portafrancesa: { name: 'Porta francesa de madeira', icon: '🚪', kind: 'door', w: 1.5, h: 2.15, sill: 0, leaves: 2, panes: true, colors: { a: '#5f2f13', b: '#6f3a18' } },
   portaveneziana: { name: 'Porta veneziana de madeira', icon: '🚪', kind: 'door', w: 0.9, h: 2.15, sill: 0, louver: true, colors: { a: '#5f2f13', b: '#6f3a18' } },
+  portabalcao: { name: 'Porta de correr com veneziana', icon: '🚪', kind: 'door', w: 2.4, h: 2.15, sill: 0, slide: true, toggles: [{ key: 'aberta', label: 'Folhas de vidro abertas' }], colors: { a: '#5f2f13', b: '#6f3a18' } },
   arco: { name: 'Vão livre', icon: '⬜', kind: 'door', w: 1.0, h: 2.2, sill: 0, empty: true, colors: { a: '#f4f4f4', b: '#f4f4f4' } },
   janela: { name: 'Janela', icon: '🪟', kind: 'window', w: 1.2, h: 1.2, sill: 1.0, colors: { a: '#f4f4f4', b: '#f4f4f4' } },
   janelagrande: { name: 'Janela grande', icon: '🪟', kind: 'window', w: 2.0, h: 1.4, sill: 0.8, colors: { a: '#2a2a2a', b: '#2a2a2a' } },
@@ -103,6 +104,64 @@ function buildOpeningModel(o, t, ud) {
       box(w - 0.04, h - ft, 0.05, b, 0, (h - ft) / 2, 0);
       const line = new THREE.MeshStandardMaterial({ color: shade(o.colors?.b || def.colors.b, -0.25) });
       for (let i = 1; i < 8; i++) { box(w - 0.06, 0.02, 0.06, line, 0, (i * (h - ft)) / 8, 0); }
+    } else if (def.slide) {
+      // porta balcão de correr: 4 folhas. Venezianas nas pontas (trilho de trás), vidros no meio (trilho da frente, ~3 cm adiante)
+      const wa = new THREE.MeshStandardMaterial({ color: o.colors?.a || def.colors.a, roughness: 0.35 });
+      const wb = new THREE.MeshStandardMaterial({ color: o.colors?.b || def.colors.b, roughness: 0.35 });
+      g.children.forEach((c) => { c.material = wa; });
+      const black = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.4, metalness: 0.5 });
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const x0 = -w / 2 + ft, sw = (w - ft * 2) / 4;
+      const T = 0.04, zB = -0.022, zF = 0.022; // planos: veneziana atrás, vidro na frente
+      const LW = sw - 0.004, LH = h - ft - 0.012, st = 0.065, rtop = 0.07;
+      // trilho superior (viga larga) e trilho de piso
+      box(w - ft * 2, 0.05, fd, wa, 0, h - ft - 0.025, 0);
+      box(w - ft * 2, 0.02, fd * 0.85, wa, 0, 0.01, 0);
+      const sash = (cx, zc, rbot) => {
+        box(st, LH, T, wb, cx - LW / 2 + st / 2, 0.02 + LH / 2, zc);
+        box(st, LH, T, wb, cx + LW / 2 - st / 2, 0.02 + LH / 2, zc);
+        box(LW - st * 2, rtop, T, wb, cx, 0.02 + LH - rtop / 2, zc);
+        box(LW - st * 2, rbot, T, wb, cx, 0.02 + rbot / 2, zc);
+        const iw = LW - st * 2, y0 = 0.02 + rbot, y1 = 0.02 + LH - rtop;
+        return { iw, y0, y1, ih: y1 - y0, ym: (y0 + y1) / 2 };
+      };
+      for (const idx of [0, 3]) { // venezianas
+        const cx = x0 + sw * (idx + 0.5);
+        const { iw, y0, ih, ym, y1 } = sash(cx, zB, 0.09);
+        const midY = ih > 1.4 ? ym : null;
+        if (midY !== null) box(iw, 0.07, T, wb, cx, midY, zB);
+        const n = Math.min(70, Math.max(3, Math.floor(ih / 0.026))), pitch = ih / n;
+        for (let k = 0; k < n; k++) {
+          const y = y0 + pitch * (k + 0.5);
+          if (midY !== null && Math.abs(y - midY) < 0.05) continue;
+          const sl = mk(new THREE.BoxGeometry(iw, 0.02, 0.042), wb, cx, y, zB, ud);
+          sl.rotation.x = 0.47; g.add(sl);
+        }
+        const hx = cx + (idx === 0 ? 1 : -1) * (LW / 2 - 0.02);
+        for (const sz of [1, -1]) box(0.012, 0.012, 0.016, black, hx, 1.0, zB + sz * (T / 2 + 0.006));
+        void y1;
+      }
+      // folhas de vidro: fechadas ficam no meio; abertas correm para frente das venezianas
+      const pos = o.aberta ? [0, 3] : [1, 2];
+      pos.forEach((slot, j) => {
+        const cx = x0 + sw * (slot + 0.5);
+        const { iw, y0, ih, ym } = sash(cx, zF, 0.12);
+        const cols = clamp(Math.round(iw / 0.26), 1, 4), rows = clamp(Math.round(ih / 0.38), 2, 7);
+        box(iw, ih, 0.008, glassMat(), cx, ym, zF);
+        for (let c = 1; c < cols; c++) box(0.03, ih, 0.03, wb, cx - iw / 2 + (iw * c) / cols, ym, zF);
+        for (let r = 1; r < rows; r++) box(iw, 0.03, 0.03, wb, cx, y0 + (ih * r) / rows, zF);
+        // puxador preto vertical na borda do encontro das folhas (frente e verso)
+        const hx = cx + (j === 0 ? 1 : -1) * (LW / 2 - st / 2 - 0.005);
+        for (const sz of [1, -1]) {
+          box(0.022, 0.18, 0.022, black, hx, 1.0, zF + sz * (T / 2 + 0.018));
+          box(0.02, 0.02, 0.03, black, hx, 1.08, zF + sz * (T / 2 + 0.006));
+          box(0.02, 0.02, 0.03, black, hx, 0.92, zF + sz * (T / 2 + 0.006));
+        }
+        if (j === 1) for (const sz of [1, -1]) { // fechadura abaixo do puxador
+          const cyl = mk(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 12), black, hx, 0.84, zF + sz * (T / 2 + 0.01), ud);
+          cyl.rotation.x = Math.PI / 2; g.add(cyl);
+        }
+      });
     } else if (def.panes || def.louver) {
       // porta de madeira envernizada: francesa (vidros divididos) ou veneziana (réguas inclinadas)
       const wa = new THREE.MeshStandardMaterial({ color: o.colors?.a || def.colors.a, roughness: 0.35 });

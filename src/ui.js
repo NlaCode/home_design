@@ -16,7 +16,7 @@ import { loadDemo } from './demo.js';
 import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
 
 const U = { mode: 'build', cat: 'sala', search: '', buildTool: 'select' };
-const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portafrancesa: 'doorClosed', portaveneziana: 'door', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
+const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portafrancesa: 'doorClosed', portaveneziana: 'door', portabalcao: 'doorClosed', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
 
 // ---------- Miniaturas 3D do catálogo ----------
 let thumbR = null, thumbScene, thumbCam;
@@ -611,6 +611,7 @@ export function renderProps(sel) {
       for (const [k, label] of [['a', 'Cor 1'], ['b', 'Cor 2'], ['c', 'Cor 3']]) p.append(colorRow(label, o.colors?.[k] || def.colors?.[k], (c) => { upd((x) => { x.colors = { ...x.colors, [k]: c }; }); renderProps(sel); }));
     } else p.append(colorRow('Batente/caixilho', o.colors?.a, (c) => { upd((x) => { x.colors = { ...x.colors, a: c }; }); renderProps(sel); }));
     if (!def.parts?.length && def.kind === 'door' && !def.empty) p.append(colorRow('Folha da porta', o.colors?.b, (c) => { upd((x) => { x.colors = { ...x.colors, b: c }; }); renderProps(sel); }));
+    for (const tg of def.toggles || []) p.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[tg.key], onchange: (e) => { upd((x) => { if (e.target.checked) x[tg.key] = true; else delete x[tg.key]; }); renderProps(sel); } }), tg.label));
     p.append(h('div', { class: 'muted small' }, 'Arraste a abertura com o mouse para deslizar pela parede.'));
     p.append(h('button', { class: 'btn danger', onclick: () => deleteThing(sel) }, icon('trash', 16), 'Remover'));
   } else if (sel.kind === 'roof') {
