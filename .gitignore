@@ -7,3 +7,5 @@ Thumbs.db
 /*.jpg
 /*.jpeg
 /fotos/
+# projetos salvos pelo usuário
+/*.casa.json

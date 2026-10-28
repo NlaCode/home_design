@@ -12,7 +12,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 | Modo | O que faz |
 |---|---|
 | 🔨 **Construir** | Cômodo (arraste um retângulo), Parede, Piso, Portas, Janelas, Escadas, Telhado, Marreta |
-| 🛋️ **Mobiliar** | ~145 móveis em 11 categorias (inclui o rack, o aparador de ferro e a mesa de centro feitos a partir das suas fotos). Em Construir → Portas há também a porta de correr com veneziana (quatro folhas, com a opção *Folhas de vidro abertas*), a porta francesa e a porta veneziana de madeira. Clique para escolher, clique na casa para colocar |
+| 🛋️ **Mobiliar** | ~146 móveis em 11 categorias (inclui o rack, o aparador de ferro e a mesa de centro feitos a partir das suas fotos). Em Construir → Portas há também a porta de correr com veneziana (quatro folhas, com a opção *Folhas de vidro abertas*), a porta francesa e a porta veneziana de madeira. Clique para escolher, clique na casa para colocar |
 | 🎨 **Pintar** | Tintas e texturas (tijolo, azulejo, madeira, mármore…). **Shift** pinta o cômodo inteiro, **Alt** copia a cor |
 | 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
 | 🚶 **Passear** | Ande pela casa em primeira pessoa (W A S D + mouse) |
@@ -33,7 +33,8 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
   - Teclado: **Q / E** giram, **Shift + setas** giram e inclinam, W A S D / setas andam, Z / X aproximam e afastam.
   - Mouse: botão direito gira, roda dá zoom, botão do meio move.
 - **Planta 2D:** botão 📐 mostra a vista de cima com as medidas.
-- **Atalhos:** Ctrl+Z / Ctrl+Y desfazer/refazer · Del apaga · R gira · Ctrl+D duplica · H ajuda.
+- **Salvar o projeto:** o botão de disquete na barra de cima (ou **Ctrl+S**) baixa um arquivo `.casa.json` com tudo, inclusive as fotos. O trabalho também é salvo sozinho neste navegador; o arquivo serve para guardar uma cópia ou levar para outro computador. Para voltar, use *Menu → Abrir arquivo*.
+- **Atalhos:** Ctrl+Z / Ctrl+Y desfazer/refazer · **Ctrl+S salva o arquivo** · Del apaga · R gira · Ctrl+D duplica · H ajuda.
 
 ## Foto → objeto
 

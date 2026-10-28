@@ -1588,6 +1588,37 @@ export const ITEMS = [
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0.37, 0.13]) k.cyl(0.005, 0.005, 0.004, 'c', sx * (W / 2 - t - 0.002), y, sz * (D / 2 - 0.03), 8).rotation.z = Math.PI / 2;
     },
   },
+  {
+    id: 'sofadiva', name: 'Sofá diva (um braço)', cat: 'sala', w: 2.0, d: 0.88, h: 0.78, colors: { a: '#cfc6b8', b: '#4a3526', c: '#c7bdae' }, slots: ['Estofado', 'Pés', 'Almofadas'],
+    toggles: [{ key: 'espelhado', label: 'Braço do outro lado' }],
+    build(k, o = {}) {
+      const W = 2.0, D = 0.88, m = o.espelhado ? -1 : 1; // m = lado do braço (+X normal, -X espelhado)
+      const lh = 0.13, seatTop = 0.42, bt = 0.16, at = 0.18;
+      // pés finos, afunilados e levemente abertos
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const l = k.cyl(0.022, 0.012, lh, 'b', sx * (W / 2 - 0.12), 0, sz * (D / 2 - 0.1), 12);
+        l.rotation.set(-sz * 0.12, 0, sx * 0.12);
+      }
+      k.rbox(W - 0.02, 0.13, D, 0.04, 'a', -m * 0.01, lh, 0); // base
+      k.rbox(W, 0.62, bt, 0.05, 'a', 0, lh, -D / 2 + bt / 2); // encosto
+      k.rbox(at, 0.42, D, 0.06, 'a', m * (W / 2 - at / 2), lh, 0); // braço (topo 0,55)
+      // assento: uma almofada longa, com leve beiral no lado aberto
+      const sx0 = -m * (W / 2 + 0.02), sx1 = m * (W / 2 - at), seatW = Math.abs(sx1 - sx0), seatD = D - bt + 0.01;
+      k.rbox(seatW, 0.16, seatD, 0.055, 'a', (sx0 + sx1) / 2, seatTop - 0.16, -D / 2 + bt + seatD / 2 - 0.0);
+      const cx = (sx0 + sx1) / 2;
+      // costura do assento
+      k.box(seatW - 0.12, 0.004, 0.004, 'dark', cx, seatTop - 0.075, D / 2 + 0.0055);
+      // almofadas do encosto
+      for (const s of [-1, 1]) {
+        const c = k.rbox(0.5, 0.44, 0.14, 0.055, 'c', cx + s * 0.28, seatTop - 0.01, -D / 2 + bt + 0.1);
+        c.rotation.x = -0.2; c.rotation.y = s * m * 0.04;
+      }
+      // rolo: cilindro deitado junto ao braço, com pontas arredondadas
+      const bx = m * (W / 2 - at - 0.085), by = seatTop + 0.075, bz = 0.04, bm = k.mat('c');
+      const cy = k.cyl(0.075, 0.075, 0.5, bm, bx, by - 0.25, bz, 24); cy.rotation.x = Math.PI / 2;
+      for (const s of [-1, 1]) k.sph(0.075, bm, bx, by, bz + s * 0.25, 1, 1, 0.4);
+    },
+  },
 ];
 
 export const ITEM_MAP = Object.fromEntries(ITEMS.map((d) => [d.id, d]));

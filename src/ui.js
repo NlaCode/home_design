@@ -127,6 +127,7 @@ function buildTopbar() {
     h('div', { class: 'group', role: 'group', 'aria-label': 'Ações' },
       ib('undo', 'Desfazer (Ctrl+Z)', () => doUndo()),
       ib('redo', 'Refazer (Ctrl+Y)', () => doRedo()),
+      ib('save', 'Salvar projeto em arquivo (Ctrl+S)', saveFile),
       ib('camera', 'Salvar imagem da vista', savePhoto),
       ib('menu', 'Menu: arquivo, exportar, ajuda', openMenu)),
   );
@@ -697,7 +698,7 @@ function afterLoad() {
   renderPanel();
 }
 
-function saveFile() {
+export function saveFile() {
   const j = exportProject();
   const blob = new Blob([JSON.stringify(j)], { type: 'application/json' });
   downloadBlob(blob, (S.data.name || 'casa').replace(/[^\wÀ-ú -]/g, '') + '.casa.json');

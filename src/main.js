@@ -5,7 +5,7 @@ import { initWorld, sync, W, buildLot, setSelection, focusOn, setTime } from './
 import { initTools, setTool, toolKey, deleteThing, T, fitSpan } from './tools.js';
 import { objectDef } from './objects.js';
 import { initCamera } from './camera.js';
-import { initUI, setMode, changeLevel, pickBuildTool, doUndo, doRedo, duplicateSel, showHelp, renderProps } from './ui.js';
+import { initUI, setMode, changeLevel, pickBuildTool, doUndo, doRedo, duplicateSel, showHelp, renderProps, saveFile } from './ui.js';
 import { openPhotoModal } from './photo.js';
 import { loadDemo } from './demo.js';
 import { bus } from './bus.js';
@@ -66,7 +66,7 @@ function keyboard() {
     if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
     if (ctrl && k === 'y') { e.preventDefault(); doRedo(); return; }
     if (ctrl && k === 'd') { e.preventDefault(); duplicateSel(); return; }
-    if (ctrl && k === 's') { e.preventDefault(); document.querySelector('[title="Menu"]')?.click(); return; }
+    if (ctrl && k === 's') { e.preventDefault(); saveFile(); return; }
     if (ctrl) return;
     if (W.walking) { if (CAM_KEYS.includes(k)) W.keys.add(k); return; }
     if (toolKey(e)) { e.preventDefault(); return; }
