@@ -104,3 +104,12 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - Painel de propriedades mostra o resumo e o botão *Profundidade ideal*. Exemplo: 100 × 216 × 150 → 8 degraus, espelho 18,8 cm, piso 27 cm.
 - Corrimão agora acompanha a inclinação real (antes usava 420 cm e 300 cm fixos); caracol usa o menor lado como raio e o número de degraus pela altura.
 - Escada com altura menor que 80% do andar não fura o piso de cima (`stairsHoles`) e, no modo Passear, não troca de andar (`partial` em `walk.js`).
+
+## 12. Armário de palhinha e mesa de vidro com cadeiras (versão 16)
+
+- Duas fotos novas do usuário viraram itens em *Mobiliar → Jantar*:
+  - `armariopalhinha` (100 × 55 × 155 cm): madeira com portas de palhinha (duas portas em cima, gaveta, duas portas embaixo), tampo com beiral e rodapé. A opção *Portas de cima abertas* recolhe as portas para dentro das laterais e mostra a prateleira, como na segunda foto.
+  - `conjvidro8` (mesa 190 × 100 cm + 8 cadeiras): tampo de vidro com borda esverdeada sobre base de aço, cadeiras de encosto alto com capa. As três cores do painel são as capas cinza, azuis e vermelhas, na mesma disposição da foto (vermelhas nas cabeceiras).
+  - Separados: `mesavidroaco` (só a mesa) e `cadeiracapa` (só a cadeira).
+- Item do catálogo pode ter **material padrão** por parte: `mats: { b: 'palhinha' }` na definição. `buildObject` junta `def.mats` com `o.mats`; no painel, *Liso* grava `'liso'` para tirar o padrão.
+- Helper `woven()` em `catalog.js`: aplica a textura trançada com a trama na escala real de cada painel (célula de ~11 cm de textura), em vez de esticá-la pelo tamanho da peça.

@@ -289,6 +289,8 @@ export function buildObject(o) {
   const tex = {};
   if (o.tex) for (const k in o.tex) { const t = assetTexture(o.tex[k], 2); if (t) tex[k] = t; }
   const presets = {};
-  if (o.mats) for (const k in o.mats) { if (tex[k]) continue; const p = presetTexture(o.mats[k]); if (p) presets[k] = p; }
+  // material padrão do item (def.mats) vale até a pessoa escolher outro; 'liso' tira a textura
+  const mats = { ...(def.mats || {}), ...(o.mats || {}) };
+  for (const k in mats) { if (tex[k]) continue; const p = presetTexture(mats[k]); if (p) presets[k] = p; }
   return buildItem(def, o.colors, tex, o, presets);
 }

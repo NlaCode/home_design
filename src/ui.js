@@ -505,9 +505,11 @@ export function renderProps(sel) {
       (def.slots || []).slice(0, 3).forEach((s, i) => {
         const k = 'abc'[i];
         p.append(colorRow(s, colors[k], (c) => { upd((x) => { x.colors = { ...(x.colors || {}), [k]: c }; }); renderProps(sel); }));
-        if (!o.type.startsWith('c:')) p.append(matStrip(s, o.mats?.[k] || null, (id) => {
+        const curMat = o.mats?.[k] ?? def.mats?.[k] ?? null;
+        if (!o.type.startsWith('c:')) p.append(matStrip(s, curMat === 'liso' ? null : curMat, (id) => {
           upd((x) => {
             if (id) { x.mats = { ...(x.mats || {}), [k]: id }; x.colors = { ...(x.colors || {}), [k]: TEX[id].color }; }
+            else if (def.mats?.[k]) x.mats = { ...(x.mats || {}), [k]: 'liso' }; // tira o material padrão do item
             else if (x.mats) { delete x.mats[k]; if (!Object.keys(x.mats).length) delete x.mats; }
           });
           renderProps(sel);

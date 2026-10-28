@@ -246,6 +246,49 @@ function openCone(k, rt, rb, h, slot, x, y, z, seg = 24, extra = {}) {
   return k._add(new THREE.CylinderGeometry(rt, rb, h, seg, 1, true), k.mat(slot, { side: THREE.DoubleSide, ...extra }), x, y + h / 2, z);
 }
 
+// Material trançado (ex.: palhinha) com a trama na escala real do painel, não esticada pelo tamanho da peça
+function woven(k, slot, w, h, cell = 0.11) {
+  const base = k.mat(slot);
+  if (!base.map) return base;
+  const key = `woven|${slot}|${w.toFixed(3)}|${h.toFixed(3)}`;
+  if (k.mats[key]) return k.mats[key];
+  const m = base.clone();
+  m.map = base.map.clone(); m.map.needsUpdate = true;
+  m.map.repeat.set(Math.max(1, w / cell), Math.max(1, h / cell));
+  return (k.mats[key] = m);
+}
+
+// Mesa com tampo de vidro (slot a, borda esverdeada) sobre base retangular de aço (slot b)
+function glassTable(k, W, D, H = 0.76) {
+  const glass = k.mat('a', { transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, depthWrite: false });
+  const edge = k.mat('a', { transparent: true, opacity: 0.75, roughness: 0.1, metalness: 0.1 });
+  const t = 0.012, y = H - t;
+  k.box(W - 0.008, t, D - 0.008, glass, 0, y, 0);
+  for (const s of [-1, 1]) { k.box(W, t, 0.004, edge, 0, y, s * (D / 2 - 0.002)); k.box(0.004, t, D, edge, s * (W / 2 - 0.002), y, 0); }
+  const steel = k.mat('b', { metalness: 0.8, roughness: 0.32 });
+  const ix = W / 2 - 0.16, iz = D / 2 - 0.13, tb = 0.04, ya = y - 0.045;
+  for (const s of [-1, 1]) { k.box(2 * ix, 0.04, tb, steel, 0, ya, s * iz); k.box(tb, 0.04, 2 * iz, steel, s * ix, ya, 0); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    k.box(0.045, ya, 0.045, steel, sx * ix, 0, sz * iz);
+    k.cyl(0.026, 0.026, 0.008, 'rubber', sx * ix, 0, sz * iz, 12); // sapata
+    k.cyl(0.012, 0.012, 0.006, 'rubber', sx * ix, y - 0.006, sz * iz, 10); // ventosa sob o vidro
+  }
+}
+
+// Cadeira de jantar com capa de tecido (encosto alto) e pés de madeira com travessa em H
+function coverChair(k, cover, legs) {
+  const w = 0.46, d = 0.48;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(0.04, 0.4, 0.04, legs, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04));
+  for (const sx of [-1, 1]) k.box(0.022, 0.03, d - 0.1, legs, sx * (w / 2 - 0.04), 0.12, 0);
+  k.box(w - 0.1, 0.03, 0.022, legs, 0, 0.12, 0);
+  // assento estofado com a saia da capa
+  k.rbox(w + 0.02, 0.12, d + 0.02, 0.035, cover, 0, 0.36, 0.01);
+  k.box(w - 0.04, 0.004, 0.004, 'dark', 0, 0.395, d / 2 + 0.021);
+  // encosto alto, com a capa caindo atrás até a altura do assento
+  const back = k.rbox(w, 0.6, 0.07, 0.03, cover, 0, 0.38, -d / 2 + 0.02); back.rotation.x = -0.08;
+  k.rbox(w + 0.015, 0.2, 0.085, 0.02, cover, 0, 0.3, -d / 2 + 0.015);
+}
+
 function chair(k, w = 0.45, d = 0.48) {
   k.sqlegs(w, d, 0.45, 0.035, 'b');
   k.box(w, 0.05, d, 'b', 0, 0.45, 0);
@@ -1651,6 +1694,88 @@ export const ITEMS = [
       const bx = m * (W / 2 - at - 0.085), by = seatTop + 0.075, bz = 0.04, bm = k.mat('c');
       const cy = k.cyl(0.075, 0.075, 0.5, bm, bx, by - 0.25, bz, 24); cy.rotation.x = Math.PI / 2;
       for (const s of [-1, 1]) k.sph(0.075, bm, bx, by, bz + s * 0.25, 1, 1, 0.4);
+    },
+  },
+  {
+    id: 'armariopalhinha', name: 'Armário de madeira com palhinha', cat: 'jantar', w: 1.0, d: 0.55, h: 1.55,
+    colors: { a: '#6e3a1c', b: '#c08a50', c: '#5d5a52' }, slots: ['Madeira', 'Palhinha', 'Puxadores'], mats: { b: 'palhinha' }, surface: true,
+    toggles: [{ key: 'aberta', label: 'Portas de cima abertas' }],
+    build(k, o = {}) {
+      const W = 1.0, D = 0.55, H = 1.55, st = 0.035, zf = D / 2 - 0.02;
+      // base (rodapé) um pouco mais larga, laterais e fundo
+      k.box(W + 0.02, 0.07, D + 0.01, 'a', 0, 0, -0.005);
+      for (const s of [-1, 1]) {
+        k.box(st, H - 0.11, D - 0.02, 'a', s * (W / 2 - st / 2), 0.07, -0.01);
+        // almofada rebaixada na lateral
+        k.box(0.004, H - 0.3, D - 0.14, 'a', s * (W / 2 + 0.001), 0.17, -0.01);
+      }
+      k.box(W - 2 * st, H - 0.11, 0.015, 'a', 0, 0.07, -D / 2 + 0.0075);
+      // frisos horizontais do quadro frontal
+      for (const y of [0.07, 0.335, 0.51, H - 0.065]) k.box(W - 2 * st, 0.018, 0.03, 'a', 0, y, zf);
+      // tampo com beiral arredondado
+      k.rbox(W + 0.05, 0.035, D + 0.03, 0.014, 'a', 0, H - 0.04, 0.005);
+      k.box(W + 0.01, 0.012, D + 0.005, 'a', 0, H - 0.05, 0);
+      const knob = (x, y, z) => { k.cyl(0.006, 0.006, 0.02, 'c', x, y, z, 10).rotation.x = Math.PI / 2; k.sph(0.016, 'c', x, y, z + 0.022, 1, 1, 0.7); };
+      // porta/gaveta: moldura de madeira com palhinha rebaixada
+      const panel = (x, y, w, h, z, rail = 0.06) => {
+        k.box(w, rail, 0.022, 'a', x, y, z); k.box(w, rail, 0.022, 'a', x, y + h - rail, z);
+        for (const s of [-1, 1]) k.box(rail, h - 2 * rail, 0.022, 'a', x + s * (w / 2 - rail / 2), y + rail, z);
+        k.box(w - 2 * rail + 0.01, h - 2 * rail + 0.01, 0.006, woven(k, 'b', w - 2 * rail, h - 2 * rail), x, y + rail - 0.005, z - 0.004);
+        // filete interno da moldura
+        k.box(w - 2 * rail, 0.008, 0.008, 'a', x, y + h - rail - 0.008, z + 0.008); k.box(w - 2 * rail, 0.008, 0.008, 'a', x, y + rail, z + 0.008);
+      };
+      const iw = W - 2 * st, dw = iw / 2 - 0.004, zd = zf + 0.022;
+      // portas de baixo
+      for (const s of [-1, 1]) { panel(s * (dw / 2 + 0.002), 0.09, dw, 0.24, zd, 0.045); knob(s * 0.035, 0.27, zd + 0.011); }
+      // gaveta com faixa de palhinha
+      panel(0, 0.35, iw - 0.06, 0.155, zd + 0.01, 0.04);
+      for (const s of [-1, 1]) knob(s * 0.3, 0.43, zd + 0.021);
+      // interior (aparece com as portas abertas): fundo claro e prateleira
+      const yU = 0.53, hU = H - 0.07 - yU;
+      k.box(iw, 0.018, D - 0.06, 'a', 0, yU + hU * 0.45, 0);
+      k.box(iw - 0.01, hU, 0.004, k.mat('a', { color: '#4a2812' }), 0, yU, -D / 2 + 0.017);
+      if (!o.aberta) {
+        for (const s of [-1, 1]) { panel(s * (dw / 2 + 0.002), yU, dw, hU, zd, 0.065); knob(s * 0.035, yU + hU * 0.48, zd + 0.011); }
+      } else {
+        // portas embutidas: giram 90° e entram pelas laterais do armário
+        for (const s of [-1, 1]) {
+          const g = new K(k.colors, k.textures, k.presets); g.mats = k.mats;
+          const kk = g; const p = (x, y, w, h, z, r) => {
+            kk.box(w, r, 0.022, 'a', x, y, z); kk.box(w, r, 0.022, 'a', x, y + h - r, z);
+            for (const t of [-1, 1]) kk.box(r, h - 2 * r, 0.022, 'a', x + t * (w / 2 - r / 2), y + r, z);
+            kk.box(w - 2 * r + 0.01, h - 2 * r + 0.01, 0.006, woven(kk, 'b', w - 2 * r, h - 2 * r), x, y + r - 0.005, z - 0.004);
+          };
+          p(0, yU, Math.min(dw, D - 0.08), hU, 0, 0.065);
+          g.g.rotation.y = s * Math.PI / 2;
+          g.g.position.set(s * (iw / 2 - 0.02), 0, zf - Math.min(dw, D - 0.08) / 2 + 0.03);
+          k.g.add(g.g);
+        }
+      }
+    },
+  },
+  {
+    id: 'mesavidroaco', name: 'Mesa de vidro com base de aço', cat: 'jantar', w: 1.9, d: 1.0, h: 0.76, colors: { a: '#cfe6df', b: '#8f9399', c: '#ffffff' }, slots: ['Vidro', 'Base'], surface: true,
+    build(k) { glassTable(k, 1.9, 1.0); },
+  },
+  {
+    id: 'cadeiracapa', name: 'Cadeira com capa', cat: 'jantar', w: 0.48, d: 0.54, h: 1.0, colors: { a: '#1f3f7a', b: '#3b2416', c: '#ffffff' }, slots: ['Capa', 'Pés'],
+    build(k) { coverChair(k, 'a', 'b'); },
+  },
+  {
+    id: 'conjvidro8', name: 'Mesa de vidro com 8 cadeiras', cat: 'jantar', w: 2.62, d: 1.74, h: 1.0,
+    colors: { a: '#a19c95', b: '#1f3f7a', c: '#b8262d' }, slots: ['Capas cinza', 'Capas azuis', 'Capas vermelhas'], surface: true,
+    build(k) {
+      const W = 1.9, D = 1.0;
+      const kt = new K({ a: '#cfe6df', b: '#8f9399' }); glassTable(kt, W, D); k.g.add(kt.g);
+      const legs = k.mat('madeira', { color: '#3b2416', roughness: 0.6 });
+      // mesma disposição da foto: laterais cinza/azul, cabeceiras vermelhas
+      const seats = [
+        [-0.62, -1, 'a'], [0, -1, 'a'], [0.62, -1, 'b'],
+        [-0.62, 1, 'a'], [0, 1, 'b'], [0.62, 1, 'a'],
+      ];
+      const put = (x, z, ry, slot) => { const s = new K(k.colors, k.textures, k.presets); s.mats = k.mats; coverChair(s, slot, legs); s.g.position.set(x, 0, z); s.g.rotation.y = ry; k.g.add(s.g); };
+      for (const [x, sz, slot] of seats) put(x, sz * (D / 2 + 0.11), sz > 0 ? Math.PI : 0, slot);
+      put(W / 2 + 0.11, 0, -Math.PI / 2, 'c'); put(-W / 2 - 0.11, 0, Math.PI / 2, 'c');
     },
   },
 ];
