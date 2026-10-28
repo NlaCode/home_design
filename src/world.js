@@ -647,6 +647,8 @@ function keyboardCamera(dt) {
       // não atravessa o piso do andar atual
       const minY = floorY(S.level) + 0.5;
       if (cam.position.y + mv.y < minY) mv.y = Math.min(0, minY - cam.position.y) || 0;
+      const maxY = floorY(0) + 150; // nem sobe para o espaço
+      if (cam.position.y + mv.y > maxY) mv.y = Math.max(0, maxY - cam.position.y);
     }
     c.target.add(mv); cam.position.add(mv);
     if (!W.planMode && mv.y) {

@@ -9,6 +9,8 @@ import { clamp, floorY } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MIN_PHI = 0.12;
+const ORBIT_MAX = 1.48; // modo órbita: a câmera não desce abaixo do ponto que olha
+const FPS_MAX = Math.PI - 0.05; // modo jogo: pode olhar para cima
 const STEP = Math.PI / 4; // um clique nos botões de girar = 45°
 const anim = { az: 0, pol: 0, zoom: 1 };
 const hold = { az: 0, pol: 0, zoom: 0 };
@@ -26,7 +28,8 @@ export function orbit(dAz, dPol = 0) {
   const off = cam.position.clone().sub(c.target);
   const sph = new THREE.Spherical().setFromVector3(off);
   sph.theta += dAz;
-  sph.phi = clamp(sph.phi + dPol, MIN_PHI, c.maxPolarAngle);
+  // não puxa a câmera se ela já estiver olhando para cima (modo jogo); só impede de descer mais
+  sph.phi = clamp(sph.phi + dPol, MIN_PHI, Math.max(ORBIT_MAX, sph.phi));
   off.setFromSpherical(sph);
   cam.position.copy(c.target).add(off);
 }
@@ -39,8 +42,8 @@ export function lookAround(dYaw, dPitch = 0) {
   const dist = Math.max(2, dir.length());
   let yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(clamp(dir.y / dist, -1, 1));
   yaw += dYaw;
-  // limite de cima casa com o maxPolarAngle do OrbitControls (senão ele puxaria a câmera)
-  pitch = clamp(pitch + dPitch, -1.45, -(Math.PI / 2 - c.maxPolarAngle) - 0.01);
+  // olha de quase reto para baixo até quase reto para cima (o OrbitControls fica com FPS_MAX no modo jogo)
+  pitch = clamp(pitch + dPitch, -1.45, 1.45);
   dir.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)).multiplyScalar(dist);
   c.target.copy(cam.position).add(dir);
 }
@@ -54,8 +57,26 @@ function settleTarget() {
   if (t > c.minDistance && t < c.maxDistance) c.target.copy(cam.position).addScaledVector(dir, t);
 }
 
+/** Antes de voltar ao modo órbita: se o olhar está no horizonte ou para cima, leva o ponto de giro para o piso à frente. */
+function groundTarget() {
+  const c = W.controls, cam = W.camera;
+  const dir = c.target.clone().sub(cam.position);
+  if (dir.y / Math.max(1e-6, dir.length()) < -0.12) return;
+  const hz = new THREE.Vector3(dir.x, 0, dir.z);
+  if (hz.lengthSq() < 1e-6) hz.set(0, 0, -1);
+  hz.normalize();
+  const d = Math.max(4, (cam.position.y - floorY(S.level)) * 1.3);
+  c.target.set(cam.position.x + hz.x * d, floorY(S.level), cam.position.z + hz.z * d);
+}
+
+function applyCamMode() {
+  if (camMode === 'orbit') groundTarget();
+  W.controls.maxPolarAngle = camMode === 'fps' ? FPS_MAX : ORBIT_MAX;
+}
+
 function setCamMode(m) {
   camMode = m;
+  applyCamMode();
   try { localStorage.setItem('casasim.cammode', m); } catch { /* sem armazenamento */ }
   updateModeBtn();
 }
@@ -307,5 +328,6 @@ function canvasHooks() {
 export function initCamera(stage) {
   buildWidget(stage);
   canvasHooks();
+  applyCamMode();
   W.onFrame.push(tick);
 }
