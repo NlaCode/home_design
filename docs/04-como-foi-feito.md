@@ -80,3 +80,9 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - Portas e janelas personalizadas: `S.data.opendefs`, `openingDef()` e `addOpeningDef()` em `build.js`; aparecem em *Minhas portas / Minhas janelas* e cortam a parede normalmente.
 - Avisos: quando a máscara do recorte fica inutilizável (menos de 4%, mais de 97% ou muito fragmentada), a tela explica e oferece a análise com IA.
 - Correções de passagem: `create()` lia `P.texKind` depois de fechar a janela; os emojis dos modos viraram ícones Lucide; o bloco "Fundo" some nos modos que não usam recorte.
+
+## 9. Móveis a partir das fotos do usuário (versão 10)
+
+- O usuário enviou fotos de três móveis da casa dele (rack da TV, aparador de ferro e mesa de centro). Em vez de depender da IA, as fotos foram lidas diretamente e os móveis recriados à mão no catálogo: `rackbranco`, `aparadorferro` e `mesacentromadeira` (categoria Sala).
+- As fotos originais foram recortadas no móvel, clareadas e salvas em `fotos/` (fora do Git).
+- Helpers novos em `catalog.js` para ferro trabalhado: `ironCurve`, `ironBez` e `scrollCurl`.

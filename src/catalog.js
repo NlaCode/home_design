@@ -462,6 +462,26 @@ function hammock(k, o) {
   if (o.free) k.box(L - 1.1, 0.08, 0.1, 'trunk', 0, 0.02, 0);
 }
 
+// ---------- ferro forjado: curvas feitas de hastes curtas ----------
+// polilinha suave (Catmull-Rom) de hastes finas passando pelos pontos [x,y,z]
+function ironCurve(k, mat, pts, r, n = 12) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  const q = c.getPoints(n);
+  for (let i = 0; i < q.length - 1; i++) rope(k, q[i], q[i + 1], r, mat);
+}
+// curva de Bézier quadrática de hastes
+function ironBez(k, mat, p0, c, p1, r, n = 10) {
+  const q = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...p0), new THREE.Vector3(...c), new THREE.Vector3(...p1)).getPoints(n);
+  for (let i = 0; i < q.length - 1; i++) rope(k, q[i], q[i + 1], r, mat);
+}
+// voluta: arco de toro (poucos segmentos) no plano XY; sx = -1 espelha em X
+function scrollCurl(k, mat, x, y, z, r, t, a0, arc, sx = 1) {
+  const m = k._add(new THREE.TorusGeometry(r, t, 5, 16, arc), mat, x, y, z);
+  m.rotation.z = a0;
+  m.scale.x = sx;
+  return m;
+}
+
 // ---------- definições ----------
 // wall: fixado na parede | ceiling: preso ao teto | elev: altura padrão do chão
 // light: {y, color, intensity, dist} | stairs: corta o piso do andar de cima
@@ -1468,6 +1488,104 @@ export const ITEMS = [
       const arc = k.torus(0.05, 0.01, steel, 0, 0.79, -0.12, Math.PI); arc.rotation.y = -Math.PI / 2;
       k.cyl(0.01, 0.008, 0.06, steel, 0, 0.73, -0.07, 12);
       k.cyl(0.008, 0.008, 0.045, steel, 0.03, 0.62, -0.17, 10).rotation.z = Math.PI / 2.6;
+    },
+  },
+  {
+    id: 'rackbranco', name: 'Rack branco com pés de madeira', cat: 'sala', w: 1.8, d: 0.4, h: 0.46, colors: { a: '#f7f5f1', b: '#a9774a', c: '#ffffff' }, slots: ['Corpo', 'Pés', 'Tampo'], surface: true,
+    build(k) {
+      const yb = 0.17, hb = 0.26, W = 1.74, zb = 0.185;
+      // pés de madeira levemente abertos para fora
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const lg = frustum(k, 0.028, 0.028, 0.05, 0.05, 0.17, 'b', 0, 0, 0);
+        const ax = 0.13, az = 0.1;
+        lg.rotation.set(sz * az, 0, -sx * ax);
+        lg.position.set(sx * 0.79 + sx * 0.17 * Math.sin(ax), 0, sz * 0.12 + sz * 0.17 * Math.sin(az));
+      }
+      // friso de madeira na base do corpo
+      k.box(W - 0.1, 0.05, 0.02, 'b', 0, 0.12, zb - 0.045); k.box(W - 0.1, 0.05, 0.02, 'b', 0, 0.12, -zb + 0.045);
+      for (const s of [-1, 1]) k.box(0.02, 0.05, 2 * zb - 0.1, 'b', s * (W / 2 - 0.05), 0.12, 0);
+      // corpo laqueado
+      k.box(W, hb, 0.012, 'a', 0, yb, -zb + 0.006);
+      k.box(W, 0.016, 2 * zb, 'a', 0, yb, 0);
+      k.box(W, 0.016, 2 * zb, 'a', 0, yb + hb - 0.016, 0);
+      for (const s of [-1, 1]) k.box(0.02, hb, 2 * zb, 'a', s * (W / 2 - 0.01), yb, 0);
+      for (const s of [-1, 1]) k.box(0.02, hb, 2 * zb, 'a', s * 0.19, yb, 0);
+      // nicho central com prateleira
+      k.box(0.36, 0.016, 0.33, 'a', 0, yb + 0.115, -0.01);
+      // gavetas (blocos + frentes sem puxador)
+      for (const s of [-1, 1]) {
+        k.box(0.64, hb - 0.032, 0.34, 'a', s * 0.53, yb + 0.016, 0);
+        k.box(0.66, hb - 0.012, 0.016, 'a', s * 0.525, yb + 0.006, zb - 0.002);
+        k.box(0.003, hb - 0.012, 0.002, 'dark', s * 0.195, yb + 0.006, zb + 0.0065);
+      }
+      k.box(W - 0.02, 0.003, 0.002, 'dark', 0, yb + hb - 0.007, zb + 0.0065);
+      // tampo mais claro e brilhante, com beiral
+      k.rbox(1.8, 0.03, 0.4, 0.006, k.mat('c', { roughness: 0.12 }), 0, yb + hb, 0);
+    },
+  },
+  {
+    id: 'aparadorferro', name: 'Aparador de ferro com tampo de vidro', cat: 'sala', w: 1.0, d: 0.38, h: 0.78, colors: { a: '#f2efe9', b: '#cfe8f5', c: '#f2efe9' }, slots: ['Ferro', 'Tampo', 'Detalhes'], surface: true,
+    build(k) {
+      const W = 1.0, D = 0.38, xl = 0.47, zl = 0.16;
+      const glass = k.mat('b', { transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false });
+      // tampo de vidro com moldura de cantoneira
+      k.box(W - 0.02, 0.008, D - 0.02, glass, 0, 0.752, 0);
+      k.box(W, 0.016, 0.014, 'a', 0, 0.744, D / 2 - 0.007); k.box(W, 0.016, 0.014, 'a', 0, 0.744, -D / 2 + 0.007);
+      for (const s of [-1, 1]) k.box(0.014, 0.016, D, 'a', s * (W / 2 - 0.007), 0.744, 0);
+      // avental em grade: barras horizontais e verticais
+      const yT = 0.715, yB = 0.665;
+      for (const sz of [-1, 1]) {
+        k.box(W - 0.02, 0.014, 0.012, 'a', 0, yT, sz * (D / 2 - 0.02)); k.box(W - 0.02, 0.012, 0.012, 'a', 0, yB, sz * (D / 2 - 0.02));
+        for (let i = 0; i <= 14; i++) k.box(0.008, yT - yB, 0.008, 'a', -0.46 + i * (0.92 / 14), yB, sz * (D / 2 - 0.02));
+      }
+      for (const sx of [-1, 1]) {
+        k.box(0.012, 0.014, D - 0.04, 'a', sx * (W / 2 - 0.02), yT, 0); k.box(0.012, 0.012, D - 0.04, 'a', sx * (W / 2 - 0.02), yB, 0);
+        for (let i = 1; i <= 4; i++) k.box(0.008, yT - yB, 0.008, 'a', sx * (W / 2 - 0.02), yB, -0.14 + i * (0.28 / 5));
+      }
+      // pernas em S (duas hastes cada) + voluta
+      const prof = [[0, 0.66], [0.06, 0.58], [0.07, 0.48], [0.03, 0.38], [-0.015, 0.28], [-0.005, 0.17], [0.04, 0.08], [0.095, 0]];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const ox = sx * 0.9, oz = sz * 0.4, ol = Math.hypot(ox, oz), ux = ox / ol, uz = oz / ol;
+        for (const off of [-0.012, 0.012]) {
+          const pts = prof.map(([u, y]) => [sx * xl + ux * u - uz * off, y, sz * zl + uz * u + ux * off]);
+          ironCurve(k, 'a', pts, 0.0065, 14);
+        }
+        // volutas sob o avental, na face frontal
+        const cx = sx * (xl + 0.05), cz = sz * (zl + 0.02);
+        scrollCurl(k, 'c', cx, 0.6, cz, 0.04, 0.0045, -0.6, Math.PI * 1.55, sx);
+        scrollCurl(k, 'c', cx - sx * 0.006, 0.6, cz, 0.022, 0.0045, 0.3, Math.PI * 1.5, sx);
+      }
+      // voluta em cada extremo do avental
+      for (const sx of [-1, 1]) {
+        scrollCurl(k, 'c', sx * 0.41, 0.69, D / 2 - 0.02, 0.026, 0.004, 0.2, Math.PI * 1.5, sx);
+        scrollCurl(k, 'c', sx * 0.41, 0.69, -D / 2 + 0.02, 0.026, 0.004, 0.2, Math.PI * 1.5, sx);
+      }
+      // travessas curvas perto do chão: cada perna sobe até um nó central
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        ironBez(k, 'a', [sx * (xl + 0.015), 0.08, sz * zl], [sx * 0.15, 0.04, sz * 0.05], [0, 0.17, 0], 0.0055, 10);
+      }
+    },
+  },
+  {
+    id: 'mesacentromadeira', name: 'Mesa de centro de madeira e vidro', cat: 'sala', w: 1.1, d: 0.6, h: 0.42, colors: { a: '#5b3118', b: '#cfe3da', c: '#8a8d90' }, slots: ['Madeira', 'Vidro', 'Ferragens'], surface: true,
+    build(k) {
+      const W = 1.1, D = 0.6, t = 0.03;
+      const clear = k.mat('b', { transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false });
+      const frost = k.mat('b', { transparent: true, opacity: 0.7, roughness: 0.55, metalness: 0.05 });
+      // laterais de madeira (funcionam como pés)
+      for (const s of [-1, 1]) k.box(t, 0.42, D, 'a', s * (W / 2 - t / 2), 0, 0);
+      const iw = W - 2 * t;
+      // tampo de vidro na moldura fina de alumínio
+      k.box(iw - 0.004, 0.008, D - 0.04, clear, 0, 0.372, 0);
+      for (const s of [-1, 1]) {
+        k.box(iw - 0.004, 0.04, 0.012, 'c', 0, 0.364, s * (D / 2 - 0.026));
+        k.box(iw - 0.004, 0.012, 0.03, 'c', 0, 0.364, s * (D / 2 - 0.045));
+      }
+      // prateleira inferior de vidro fosco, com moldura
+      k.box(iw - 0.004, 0.008, D - 0.06, frost, 0, 0.13, 0);
+      for (const s of [-1, 1]) k.box(iw - 0.004, 0.03, 0.01, 'c', 0, 0.12, s * (D / 2 - 0.03));
+      // ferragens nas laterais
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0.37, 0.13]) k.cyl(0.005, 0.005, 0.004, 'c', sx * (W / 2 - t - 0.002), y, sz * (D / 2 - 0.03), 8).rotation.z = Math.PI / 2;
     },
   },
 ];
