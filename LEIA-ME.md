@@ -15,7 +15,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 | 🛋️ **Mobiliar** | ~150 móveis em 11 categorias (inclui o rack, o aparador de ferro, a mesa de centro, o armário de palhinha e a mesa de vidro com 8 cadeiras com capa, feitos a partir das suas fotos; o armário tem a opção *Portas de cima abertas*). Em Construir → Portas há também a porta de correr com veneziana (quatro folhas, com a opção *Folhas de vidro abertas*), a porta francesa e a porta veneziana de madeira. Clique para escolher, clique na casa para colocar |
 | 🎨 **Pintar** | Tintas e texturas (tijolo, azulejo, madeira, mármore…). **Shift** pinta o cômodo inteiro, **Alt** copia a cor |
 | 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
-| 🚶 **Passear** | Ande pela casa em primeira pessoa (W A S D + mouse) |
+| 🚶 **Passear** | Ande pela casa em primeira pessoa: W A S D andam e, como no modo Construir, segure o **botão direito** e mova o mouse para olhar |
 
 - **Medidas exatas:** nas ferramentas Parede e Cômodo, preencha *Comprimento* (ou *Largura × Profundidade*), *Altura* e *Espessura* em cm e clique no terreno. R gira a direção. Deixe em branco para desenhar arrastando.
 - **Editar medidas depois:** clique numa parede, porta, janela ou móvel. O painel mostra as medidas em cm (comprimento, altura, espessura, largura, profundidade, peitoril, altura do chão, rotação) para digitar.

@@ -36,7 +36,7 @@ export function startWalk() {
   updateVisibility();
   updateCutaway(true);
   const hud = h('div', { id: 'walkhud' },
-    h('div', {}, h('b', {}, '🚶 Passeio'), ' · W A S D andar · mouse olhar (clique para travar o mouse) · Shift correr · Esc sair'),
+    h('div', {}, h('b', {}, '🚶 Passeio'), ' · W A S D andar · segure o botão direito e mova o mouse para olhar · Shift correr · Esc sair'),
     h('button', { class: 'btn', onclick: stopWalk }, 'Sair do passeio'));
   document.body.appendChild(hud);
   document.body.classList.add('walking');
@@ -47,17 +47,27 @@ export function startWalk() {
       st.pitch = clamp(st.pitch - e.movementY * 0.0025, -1.3, 1.3);
     }
   };
+  // Mesmo comando do modo Construir: segurar o botão direito e mover o mouse vira o olhar
   st.onDown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 2) return;
+    e.preventDefault();
     st.dragging = true;
-    W.canvas.requestPointerLock?.();
+    document.body.classList.add('cam-looking');
+    try { const r = W.canvas.requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* trava do cursor indisponível */ }
   };
-  st.onUp = () => (st.dragging = false);
+  st.onUp = (e) => {
+    if (e && e.type === 'pointerup' && e.button !== 2) return;
+    st.dragging = false;
+    document.body.classList.remove('cam-looking');
+    if (document.pointerLockElement === W.canvas) document.exitPointerLock();
+  };
   st.onKey = (e) => { if (e.key === 'Escape' && !document.pointerLockElement) stopWalk(); };
   W.canvas.addEventListener('pointermove', st.onMove);
   W.canvas.addEventListener('pointerdown', st.onDown);
   window.addEventListener('pointerup', st.onUp);
+  window.addEventListener('blur', st.onUp);
   window.addEventListener('keydown', st.onKey);
+  W.controls.enabled = false; // o OrbitControls não mexe na câmera durante o passeio
   st.frame = (dt) => step(dt);
   W.onFrame.push(st.frame);
   bus.emit('walk', true);
@@ -74,7 +84,10 @@ export function stopWalk() {
   W.canvas.removeEventListener('pointermove', st.onMove);
   W.canvas.removeEventListener('pointerdown', st.onDown);
   window.removeEventListener('pointerup', st.onUp);
+  window.removeEventListener('blur', st.onUp);
   window.removeEventListener('keydown', st.onKey);
+  document.body.classList.remove('cam-looking');
+  W.controls.enabled = !W.planMode;
   W.onFrame.splice(W.onFrame.indexOf(st.frame), 1);
   st.hud.remove();
   document.body.classList.remove('walking');

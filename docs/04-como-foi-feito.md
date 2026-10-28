@@ -130,3 +130,4 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - O modo Passear começa no ponto para onde a câmera olha. Depois de *Centralizar na casa*, no sobrado de exemplo esse ponto cai exatamente sobre uma parede interna; dentro do raio da parede todo passo era recusado e a pessoa ficava presa.
 - `startWalk()` agora procura o lugar livre mais perto (círculos de 15 cm em 15 cm, até 3 m).
 - `blocked()` recebe a posição atual: quem já está encostado ou dentro de uma parede sempre pode se afastar dela (só é recusado o passo que chega mais perto). Atravessar continua impossível.
+- Versão 22: no Passear o olhar também passou para o **botão direito** (antes era o esquerdo, que travava o cursor até apertar Esc), para o comando ser o mesmo do modo Construir. O cursor trava só enquanto o botão está pressionado, e o OrbitControls fica desligado durante o passeio.

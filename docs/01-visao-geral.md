@@ -14,7 +14,7 @@ Pedido original: montar um imóvel como no The Sims, enviar fotos para virarem o
 | 🛋️ Mobiliar | `2` | Catálogo com ~70 móveis em 9 categorias + "Meus objetos" (criados por foto) |
 | 🎨 Pintar | `3` | 25 texturas procedurais + paleta + campo HEX + cores recentes |
 | 📷 Criar com Foto | `4` | Foto → objeto 3D, quadro, tapete, textura ou móvel do catálogo |
-| 🚶 Passear | botão | Primeira pessoa (W A S D + mouse), sobe escadas |
+| 🚶 Passear | botão | Primeira pessoa (W A S D + botão direito para olhar, igual ao Construir), sobe escadas |
 
 ## Recursos principais
 
