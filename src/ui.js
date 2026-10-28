@@ -16,7 +16,7 @@ import { loadDemo } from './demo.js';
 import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
 
 const U = { mode: 'build', cat: 'sala', search: '', buildTool: 'select' };
-const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
+const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portafrancesa: 'doorClosed', portaveneziana: 'door', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
 
 // ---------- Miniaturas 3D do catálogo ----------
 let thumbR = null, thumbScene, thumbCam;

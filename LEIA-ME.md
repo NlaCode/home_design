@@ -12,7 +12,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 | Modo | O que faz |
 |---|---|
 | 🔨 **Construir** | Cômodo (arraste um retângulo), Parede, Piso, Portas, Janelas, Escadas, Telhado, Marreta |
-| 🛋️ **Mobiliar** | ~145 móveis em 11 categorias (inclui o rack, o aparador de ferro e a mesa de centro feitos a partir das suas fotos). Clique para escolher, clique na casa para colocar |
+| 🛋️ **Mobiliar** | ~145 móveis em 11 categorias (inclui o rack, o aparador de ferro e a mesa de centro feitos a partir das suas fotos). Em Construir → Portas há também a porta francesa e a porta veneziana de madeira. Clique para escolher, clique na casa para colocar |
 | 🎨 **Pintar** | Tintas e texturas (tijolo, azulejo, madeira, mármore…). **Shift** pinta o cômodo inteiro, **Alt** copia a cor |
 | 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
 | 🚶 **Passear** | Ande pela casa em primeira pessoa (W A S D + mouse) |

@@ -12,6 +12,8 @@ export const OPENINGS = {
   portadupla: { name: 'Porta dupla', icon: '🚪', kind: 'door', w: 1.6, h: 2.2, sill: 0, leaves: 2, colors: { a: '#f4f4f4', b: '#6b4a2f' } },
   portavidro: { name: 'Porta de vidro (correr)', icon: '🪟', kind: 'door', w: 1.8, h: 2.2, sill: 0, glass: true, colors: { a: '#2a2a2a', b: '#2a2a2a' } },
   portagaragem: { name: 'Portão de garagem', icon: '🚗', kind: 'door', w: 2.6, h: 2.3, sill: 0, garage: true, colors: { a: '#e4e8ec', b: '#e4e8ec' } },
+  portafrancesa: { name: 'Porta francesa de madeira', icon: '🚪', kind: 'door', w: 1.5, h: 2.15, sill: 0, leaves: 2, panes: true, colors: { a: '#5f2f13', b: '#6f3a18' } },
+  portaveneziana: { name: 'Porta veneziana de madeira', icon: '🚪', kind: 'door', w: 0.9, h: 2.15, sill: 0, louver: true, colors: { a: '#5f2f13', b: '#6f3a18' } },
   arco: { name: 'Vão livre', icon: '⬜', kind: 'door', w: 1.0, h: 2.2, sill: 0, empty: true, colors: { a: '#f4f4f4', b: '#f4f4f4' } },
   janela: { name: 'Janela', icon: '🪟', kind: 'window', w: 1.2, h: 1.2, sill: 1.0, colors: { a: '#f4f4f4', b: '#f4f4f4' } },
   janelagrande: { name: 'Janela grande', icon: '🪟', kind: 'window', w: 2.0, h: 1.4, sill: 0.8, colors: { a: '#2a2a2a', b: '#2a2a2a' } },
@@ -101,6 +103,57 @@ function buildOpeningModel(o, t, ud) {
       box(w - 0.04, h - ft, 0.05, b, 0, (h - ft) / 2, 0);
       const line = new THREE.MeshStandardMaterial({ color: shade(o.colors?.b || def.colors.b, -0.25) });
       for (let i = 1; i < 8; i++) { box(w - 0.06, 0.02, 0.06, line, 0, (i * (h - ft)) / 8, 0); }
+    } else if (def.panes || def.louver) {
+      // porta de madeira envernizada: francesa (vidros divididos) ou veneziana (réguas inclinadas)
+      const wa = new THREE.MeshStandardMaterial({ color: o.colors?.a || def.colors.a, roughness: 0.35 });
+      const wb = new THREE.MeshStandardMaterial({ color: o.colors?.b || def.colors.b, roughness: 0.35 });
+      g.children.forEach((c) => { c.material = wa; }); // marco externo em madeira
+      const black = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.4, metalness: 0.5 });
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const nl = def.panes ? 2 : 1;
+      const LW = (w - ft * 2) / nl - 0.005, LH = h - ft - 0.01, T = 0.045;
+      const st = 0.07, rbot = def.panes ? 0.12 : 0.09, rtop = 0.07;
+      for (let i = 0; i < nl; i++) {
+        const cx = -w / 2 + ft + ((w - ft * 2) / nl) * (i + 0.5);
+        box(st, LH, T, wb, cx - LW / 2 + st / 2, LH / 2, 0);
+        box(st, LH, T, wb, cx + LW / 2 - st / 2, LH / 2, 0);
+        box(LW - st * 2, rtop, T, wb, cx, LH - rtop / 2, 0);
+        box(LW - st * 2, rbot, T, wb, cx, rbot / 2, 0);
+        const iw = LW - st * 2, y0 = rbot, y1 = LH - rtop, ih = y1 - y0, ym = (y0 + y1) / 2;
+        if (def.panes) {
+          const cols = clamp(Math.round(iw / 0.26), 1, 4), rows = clamp(Math.round(ih / 0.38), 2, 7);
+          box(iw, ih, 0.01, glassMat(), cx, ym, 0);
+          for (let c = 1; c < cols; c++) box(0.03, ih, 0.035, wb, cx - iw / 2 + (iw * c) / cols, ym, 0);
+          for (let r = 1; r < rows; r++) box(iw, 0.03, 0.035, wb, cx, y0 + (ih * r) / rows, 0);
+          // puxador preto vertical junto ao encontro das folhas (frente e verso)
+          const hx = cx + (i === 0 ? 1 : -1) * (LW / 2 - st / 2 - 0.005);
+          for (const sz of [1, -1]) {
+            box(0.022, 0.18, 0.022, black, hx, 1.0, sz * 0.05);
+            box(0.02, 0.02, 0.03, black, hx, 1.08, sz * 0.032);
+            box(0.02, 0.02, 0.03, black, hx, 0.92, sz * 0.032);
+          }
+          if (i === 1) { // cilindro da fechadura logo abaixo do puxador
+            for (const sz of [1, -1]) {
+              const cyl = mk(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 12), black, hx, 0.84, sz * 0.03, ud);
+              cyl.rotation.x = Math.PI / 2; g.add(cyl);
+            }
+          }
+        } else {
+          const midY = ih > 1.4 ? (y0 + y1) / 2 : null;
+          if (midY !== null) box(iw, 0.07, T, wb, cx, midY, 0);
+          const n = Math.min(70, Math.max(3, Math.floor(ih / 0.026))), pitch = ih / n;
+          for (let k = 0; k < n; k++) {
+            const y = y0 + pitch * (k + 0.5);
+            if (midY !== null && Math.abs(y - midY) < 0.05) continue;
+            const sl = mk(new THREE.BoxGeometry(iw, 0.02, 0.045), wb, cx, y, 0, ud);
+            sl.rotation.x = 0.48; // borda da frente mais baixa (~27 graus)
+            g.add(sl);
+          }
+          for (const hy of [0.3, LH - 0.3]) { // dobradiças
+            g.add(mk(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 10), black, cx - LW / 2 - 0.004, hy, T / 2 + 0.006, ud));
+          }
+        }
+      }
     } else if (!def.empty) {
       const leaves = def.leaves || 1;
       const lw = (w - ft * 2) / leaves;

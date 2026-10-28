@@ -86,3 +86,4 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - O usuário enviou fotos de três móveis da casa dele (rack da TV, aparador de ferro e mesa de centro). Em vez de depender da IA, as fotos foram lidas diretamente e os móveis recriados à mão no catálogo: `rackbranco`, `aparadorferro` e `mesacentromadeira` (categoria Sala).
 - As fotos originais foram recortadas no móvel, clareadas e salvas em `fotos/` (fora do Git).
 - Helpers novos em `catalog.js` para ferro trabalhado: `ironCurve`, `ironBez` e `scrollCurl`.
+- Depois vieram as portas da mesma casa: `portafrancesa` (duas folhas, grade de vidros calculada pelo tamanho: `cols = round(largura interna / 0,26)`, `rows = round(altura interna / 0,38)`) e `portaveneziana` (palhetas de 2 cm inclinadas 27°, no máximo 70). As duas entraram no `OPENINGS` de `build.js`, então cortam a parede como as portas de fábrica.
