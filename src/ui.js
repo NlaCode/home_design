@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, edit, undo, redo, replaceProject, newProject, exportProject, addAsset, findObj, findWall, findRoof, getLevel } from './state.js';
 import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn } from './world.js';
 import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan, rotateObject } from './tools.js';
-import { CATS, ITEMS, ITEM_MAP } from './catalog.js';
+import { CATS, ITEMS, ITEM_MAP, stairPlan, stairIdealDepth } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
 import { OPENINGS, openingDef, ROOF_STYLES } from './build.js';
 import { TEX, texThumb, texInfo } from './textures.js';
@@ -549,6 +549,17 @@ export function renderProps(sel) {
     p.append(measure('Largura', dims[0] * s[0], 0.02, 12, (v) => { setDim(0, v); renderProps(sel); }));
     p.append(measure('Profundidade', dims[2] * s[2], 0.02, 12, (v) => { setDim(2, v); renderProps(sel); }));
     p.append(measure('Altura', dims[1] * s[1], 0.02, 6, (v) => { setDim(1, v); renderProps(sel); }));
+    if (def.stairs === 'reta') {
+      // degraus automáticos: o número vem da altura, o piso vem da profundidade
+      const H = dims[1] * s[1], D = dims[2] * s[2];
+      const pl = stairPlan(H, D);
+      const info = h('div', { class: 'stair-info ' + pl.status },
+        h('b', {}, `${pl.n} degraus`),
+        h('span', {}, ` · espelho ${(pl.rise * 100).toFixed(1).replace('.', ',')} cm · piso ${(pl.run * 100).toFixed(1).replace('.', ',')} cm`),
+        h('div', { class: 'small' }, (pl.status === 'ok' ? 'Confortável.' : 'Atenção: ') + (pl.status === 'ok' ? '' : pl.msg)),
+        h('button', { class: 'btn mini', title: 'Ajusta a profundidade para um piso de ~28 cm', onclick: () => { upd((x) => { const ns = [...(x.s || [1, 1, 1])]; ns[2] = Math.max(0.02, stairIdealDepth(H) / dims[2]); x.s = ns; }); renderProps(sel); } }, 'Profundidade ideal'));
+      p.append(info);
+    }
     p.append(measure('Altura do chão', o.y || 0, 0, LEVEL_H - 0.05, (v) => upd((x) => { x.y = v; })));
     // passa pelo rotateObject para respeitar a regra de não atravessar paredes
     p.append(measure('Rotação', (((deg(o.rot || 0) % 360) + 360) % 360) / 100, 0, 3.59, (v) => { rotateObject(o.id, rad(Math.round(v * 100)) - (o.rot || 0)); renderProps(sel); }, { unit: 'graus', noSlider: true }));

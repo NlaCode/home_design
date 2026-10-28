@@ -342,6 +342,7 @@ export function stairsHoles(L) {
     if (o.level !== L - 1) continue;
     const def = objectDef(o);
     if (!def?.stairs) continue;
+    if ((o.s?.[1] || 1) * def.h < LEVEL_H * 0.8) continue; // escada baixa não chega ao andar de cima
     const sx = (o.s?.[0] || 1) * def.w, sz = (o.s?.[2] || 1) * def.d;
     const cos = Math.cos(o.rot || 0), sin = Math.sin(o.rot || 0);
     const minx = Math.floor(o.x - Math.max(sx, sz)), maxx = Math.ceil(o.x + Math.max(sx, sz));
@@ -429,7 +430,8 @@ export function makeObjectRecord(o, ghost = false) {
   const inner = buildObject(o);
   if (!inner) return null;
   const s = o.s || [1, 1, 1];
-  inner.scale.set(s[0], s[1], s[2]);
+  // escadas recalculam os degraus pelas medidas reais, então não são esticadas
+  if (def.stairs) inner.scale.set(1, 1, 1); else inner.scale.set(s[0], s[1], s[2]);
   const g = new THREE.Group();
   g.add(inner);
   g.position.set(o.x, floorY(o.level) + (o.y || 0), o.z);

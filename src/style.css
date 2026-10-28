@@ -364,3 +364,10 @@ body.cam-grabbing #stage canvas { cursor: grabbing; }
 .seg.ai-prov button { min-height: 30px; }
 .seg.ai-prov button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .step .muted.small a { color: var(--blue); }
+/* escada: resumo dos degraus calculados */
+.stair-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 10px; margin: 6px 0; border-radius: var(--r-md); background: var(--blue-soft); font-size: 13px; }
+.stair-info.warn { background: #fff4d6; color: #6b4a00; }
+:root[data-theme="dark"] .stair-info.warn { background: #3a2f10; color: #f0d98a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stair-info.warn { background: #3a2f10; color: #f0d98a; } }
+.stair-info .small { flex-basis: 100%; }
+.stair-info .btn { margin-left: auto; }

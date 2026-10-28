@@ -109,7 +109,8 @@ function stairHeight(x, z, L) {
       let p;
       if (def.stairs === 'caracol') { let a = Math.atan2(lz, lx); if (a < 0) a += Math.PI * 2; p = clamp(a / (Math.PI * 2 * 0.95), 0, 1); }
       else p = clamp((hd - lz) / (2 * hd), 0, 1);
-      return { y: floorY(Ls) + p * LEVEL_H, base: Ls, p };
+      const Hs = def.h * s[1];
+      return { y: floorY(Ls) + p * Hs, base: Ls, p, partial: Hs < LEVEL_H * 0.8 };
     }
   }
   return null;
@@ -139,7 +140,7 @@ function step(dt) {
   } else {
     if (st.onStairs) {
       // saiu da escada: decide o andar pela altura
-      const top = st.onStairs.p > 0.5;
+      const top = st.onStairs.p > 0.5 && !st.onStairs.partial;
       st.level = clamp(st.onStairs.base + (top ? 1 : 0), 0, S.data.levels.length - 1);
       st.onStairs = null;
     }

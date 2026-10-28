@@ -96,3 +96,11 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - `src/collide.js`: `wallHit()` testa o retângulo do móvel contra cada parede (eixos separadores, margem de 2 cm para poder encostar). `collisionExempt()` libera quadros/aéreos (`wall`), itens de teto (`ceiling`) e a rede (`span`).
 - Aplicado ao colocar (prévia vermelha + clique recusado), ao arrastar (desliza em X ou Z) e ao girar (`rotateObject()` em `tools.js`, usado pelo R, pelos botões e pelo campo de rotação). Alt = posição livre.
 - Projetos antigos carregam sem mudar: a regra vale só para colocações, arrastos e giros novos; móvel que já estava na parede pode ser arrastado para fora.
+
+## 11. Escadas com degraus automáticos (versão 15)
+
+- Problema: as escadas tinham sempre 15 (reta) ou 16 (caracol) degraus; a medida do usuário só esticava a peça. Uma escada de 100 × 216 × 150 cm ficava com 15 degraus espremidos.
+- Agora `build(k, o)` das escadas lê as medidas reais (`def × o.s`) e `makeObjectRecord` não estica escadas (`def.stairs`). `stairPlan(H, D)` em `catalog.js`: `n = round(H / 0,18)`, espelho `H/n`, piso `D/n`, com aviso pela regra do passo (2·espelho + piso entre 60 e 66 cm). `stairIdealDepth(H)` dá o piso de ~28 cm.
+- Painel de propriedades mostra o resumo e o botão *Profundidade ideal*. Exemplo: 100 × 216 × 150 → 8 degraus, espelho 18,8 cm, piso 27 cm.
+- Corrimão agora acompanha a inclinação real (antes usava 420 cm e 300 cm fixos); caracol usa o menor lado como raio e o número de degraus pela altura.
+- Escada com altura menor que 80% do andar não fura o piso de cima (`stairsHoles`) e, no modo Passear, não troca de andar (`partial` em `walk.js`).

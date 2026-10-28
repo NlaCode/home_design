@@ -81,6 +81,24 @@ class K {
   }
 }
 
+// ---------- Escadas: degraus calculados pela altura e pela profundidade ----------
+// O número de degraus sai da altura (espelho de ~18 cm); a profundidade vira o piso de cada degrau.
+export function stairPlan(H, D) {
+  const n = Math.max(2, Math.round(H / 0.18));
+  const rise = H / n, run = D / n;
+  const blondel = 2 * rise + run; // regra do passo: 60 a 66 cm é confortável
+  let status = 'ok', msg = 'confortável';
+  if (rise > 0.2 || run < 0.24) { status = 'warn'; msg = 'íngreme: aumente a profundidade'; }
+  else if (run > 0.36 || blondel > 0.68) { status = 'warn'; msg = 'muito comprida: pode diminuir a profundidade'; }
+  return { n, rise, run, status, msg };
+}
+// profundidade que dá um piso confortável (~28 cm) para a altura dada
+export function stairIdealDepth(H) {
+  const n = Math.max(2, Math.round(H / 0.18));
+  const rise = H / n;
+  return n * Math.min(0.32, Math.max(0.26, 0.63 - 2 * rise));
+}
+
 // ---------- construtores ----------
 // pernas finas afunilando para baixo
 function taperLegs(k, w, d, h, slot, inset = 0.08, y = 0, rTop = 0.026, rBot = 0.013) {
@@ -952,30 +970,46 @@ export const ITEMS = [
   // ---- ESTRUTURA ----
   {
     id: 'escada', name: 'Escada reta', cat: 'estrutura', w: 1.0, d: 4.2, h: LEVEL_H, stairs: 'reta', colors: { a: '#b07d4f', b: '#2a2a2a', c: '#e8e8e8' }, slots: ['Degraus', 'Corrimão', 'Estrutura'],
-    build(k) {
-      const n = 15, rise = LEVEL_H / n, run = 4.2 / n;
+    build(k, o) {
+      // medidas reais (a escada não é esticada: os degraus são recalculados)
+      const sc = (o && o.s) || [1, 1, 1];
+      const W = 1.0 * sc[0], H = LEVEL_H * sc[1], D = 4.2 * sc[2];
+      const { n, rise, run } = stairPlan(H, D);
       for (let i = 0; i < n; i++) {
-        const z0 = 2.1 - i * run;
-        k.box(1.0, 0.04, run + 0.02, 'a', 0, (i + 1) * rise - 0.04, z0 - run / 2);
-        k.box(0.96, (i + 1) * rise - 0.04, run, 'c', 0, 0, z0 - run / 2);
+        const z0 = D / 2 - i * run;
+        k.box(W, 0.04, run + 0.02, 'a', 0, (i + 1) * rise - 0.04, z0 - run / 2);
+        k.box(W - 0.04, (i + 1) * rise - 0.04, run, 'c', 0, 0, z0 - run / 2);
       }
-      for (let i = 0; i <= n; i += 3) k.cyl(0.015, 0.015, 0.9, 'b', 0.47, (i + 1) * rise, 2.1 - i * run - run / 2);
-      const rail = k.cyl(0.025, 0.025, Math.hypot(4.2, LEVEL_H), 'b', 0.47, 0, 0);
-      rail.rotation.x = Math.atan2(4.2, LEVEL_H); rail.position.set(0.47, LEVEL_H / 2 + 0.95, 0);
+      const gap = Math.max(1, Math.round(0.6 / run));
+      const rx = W / 2 - 0.03;
+      for (let i = 0; i < n; i += gap) k.cyl(0.015, 0.015, 0.9, 'b', rx, (i + 1) * rise, D / 2 - i * run - run / 2);
+      // corrimão inclinado, do primeiro ao último degrau
+      const za = D / 2 - run / 2, zb = D / 2 - (n - 1) * run - run / 2;
+      const ya = rise + 0.9, yb = n * rise + 0.9;
+      const Lr = Math.hypot(za - zb, yb - ya);
+      const rail = k.cyl(0.025, 0.025, Lr, 'b', 0, 0, 0);
+      rail.position.set(rx, (ya + yb) / 2, (za + zb) / 2);
+      rail.rotation.x = Math.atan2(zb - za, yb - ya);
     },
   },
   {
     id: 'escadacaracol', name: 'Escada caracol', cat: 'estrutura', w: 2.0, d: 2.0, h: LEVEL_H, stairs: 'caracol', colors: { a: '#2a2a2a', b: '#2a2a2a', c: '#b07d4f' }, slots: ['Estrutura', 'Corrimão', 'Degraus'],
-    build(k) {
-      const n = 16;
-      k.cyl(0.07, 0.07, LEVEL_H + 0.9, 'a');
+    build(k, o) {
+      const sc = (o && o.s) || [1, 1, 1];
+      const W = 2.0 * sc[0], H = LEVEL_H * sc[1], D = 2.0 * sc[2];
+      const R = Math.min(W, D) / 2;
+      const n = Math.max(6, Math.round(H / 0.18));
+      const turn = Math.PI * 2 * 0.95;
+      const tw = Math.min(0.5, Math.max(0.2, (turn / n) * R * 0.95)); // largura do degrau acompanha o ângulo
+      k.cyl(0.07, 0.07, H + 0.9, 'a');
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 * 0.95;
-        const st = k.box(0.92, 0.04, 0.3, 'c', 0, ((i + 1) * LEVEL_H) / n - 0.04, 0);
-        st.geometry.translate(0.5, 0, 0);
-        st.position.set(0, ((i + 1) * LEVEL_H) / n - 0.02, 0);
+        const a = (i / n) * turn;
+        const y = ((i + 1) * H) / n;
+        const st = k.box(R * 0.92, 0.04, tw, 'c', 0, y - 0.04, 0);
+        st.geometry.translate(R * 0.5, 0, 0);
+        st.position.set(0, y - 0.02, 0);
         st.rotation.y = -a;
-        k.cyl(0.012, 0.012, 0.9, 'b', Math.cos(a) * 0.95, ((i + 1) * LEVEL_H) / n, Math.sin(a) * 0.95);
+        k.cyl(0.012, 0.012, 0.9, 'b', Math.cos(a) * R * 0.95, y, Math.sin(a) * R * 0.95);
       }
     },
   },
