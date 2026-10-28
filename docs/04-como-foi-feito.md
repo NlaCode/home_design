@@ -124,3 +124,9 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - W A S D já andavam na direção da câmera; agora Shift + W A S D corre (2,5×).
 - W / S seguem o olhar inteiro, não só a direção no chão: olhando de cima para baixo, W desce e S sobe (voo livre, como nos editores). A / D continuam na horizontal. A câmera para a 50 cm do piso do andar atual, e depois de subir ou descer o ponto de giro volta para onde o olhar encontra o piso. Na planta 2D nada muda.
 - Botão de olho no controle da câmera alterna para o modo antigo (botão direito gira em volta do ponto). A escolha fica em `localStorage` (`casasim.cammode`). Shift/Ctrl + botão direito continuam movendo a câmera.
+
+## 14. Passeio não começa mais preso na parede (versão 21)
+
+- O modo Passear começa no ponto para onde a câmera olha. Depois de *Centralizar na casa*, no sobrado de exemplo esse ponto cai exatamente sobre uma parede interna; dentro do raio da parede todo passo era recusado e a pessoa ficava presa.
+- `startWalk()` agora procura o lugar livre mais perto (círculos de 15 cm em 15 cm, até 3 m).
+- `blocked()` recebe a posição atual: quem já está encostado ou dentro de uma parede sempre pode se afastar dela (só é recusado o passo que chega mais perto). Atravessar continua impossível.

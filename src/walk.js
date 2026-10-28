@@ -21,6 +21,15 @@ export function startWalk() {
     level: S.level, y: floorY(S.level), yaw: Math.atan2(W.camera.position.x - c.target.x, W.camera.position.z - c.target.z), pitch: 0,
     dragging: false,
   };
+  // o ponto de partida (para onde a câmera olhava) pode cair em cima de uma parede: procura o lugar livre mais perto
+  if (blocked(st.pos.x, st.pos.z, st.level)) {
+    search: for (let r = 0.15; r <= 3; r += 0.15) {
+      for (let a = 0; a < 16; a++) {
+        const x = st.pos.x + Math.cos((a / 16) * Math.PI * 2) * r, z = st.pos.z + Math.sin((a / 16) * Math.PI * 2) * r;
+        if (!blocked(x, z, st.level)) { st.pos.set(x, 0, z); break search; }
+      }
+    }
+  }
   W.walking = true;
   W.camera.fov = 70;
   W.camera.updateProjectionMatrix();
@@ -75,13 +84,15 @@ export function stopWalk() {
   bus.emit('walk', false);
 }
 
-function blocked(x, z, L) {
+// fx/fz: posição atual. Quem já está encostado (ou dentro) de uma parede sempre pode se afastar dela.
+function blocked(x, z, L, fx, fz) {
   const lev = S.data.levels[L];
   if (!lev) return false;
   for (const w of lev.walls) {
     const ps = pointSeg(x, z, w.x1, w.z1, w.x2, w.z2);
     const lim = (w.t || 0.15) / 2 + R;
     if (ps.d >= lim) continue;
+    if (fx !== undefined && ps.d > pointSeg(fx, fz, w.x1, w.z1, w.x2, w.z2).d + 1e-6) continue;
     if ((w.h || 3) < 0.5) continue;
     const t = ps.t * ps.len;
     const door = (w.openings || []).some((o) => {
@@ -129,8 +140,8 @@ function step(dt) {
   if (len) {
     mx = (mx / len) * sp; mz = (mz / len) * sp;
     const L = st.level;
-    if (!blocked(st.pos.x + mx, st.pos.z, L)) st.pos.x += mx;
-    if (!blocked(st.pos.x, st.pos.z + mz, L)) st.pos.z += mz;
+    if (!blocked(st.pos.x + mx, st.pos.z, L, st.pos.x, st.pos.z)) st.pos.x += mx;
+    if (!blocked(st.pos.x, st.pos.z + mz, L, st.pos.x, st.pos.z)) st.pos.z += mz;
   }
   const sh = stairHeight(st.pos.x, st.pos.z, st.level);
   let ty;
