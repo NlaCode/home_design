@@ -31,7 +31,8 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 - **Câmera:** use o controle no canto inferior direito: ⟲ ⟳ giram 45° (segure para girar sem parar), ▲ ▼ inclinam, + − aproximam, ⌖ centraliza na casa. Arraste a bússola para girar e inclinar ao mesmo tempo (dois cliques voltam ao ângulo inicial).
   - Sem botão direito (touchpad): segure **Espaço** e arraste com o botão esquerdo, ou deslize dois dedos para os lados.
   - Teclado: **Q / E** giram, **Shift + setas** giram e inclinam, W A S D / setas andam, Z / X aproximam e afastam.
-  - Mouse: botão direito gira, roda dá zoom, botão do meio move.
+  - **Estilo jogo (FPS):** segure o **botão direito** e mova o mouse para olhar em volta, sem sair do lugar; **W A S D** andam para onde você olha (**Shift** corre). O botão esquerdo continua livre para construir. O botão de olho no controle da câmera troca o botão direito para o jeito antigo (girar em volta de um ponto).
+  - Mouse: roda dá zoom, botão do meio (ou Shift + direito) move.
 - **Planta 2D:** botão 📐 mostra a vista de cima com as medidas.
 - **Escadas com degraus automáticos:** o número de degraus sai da altura (espelho de ~18 cm) e a profundidade vira o piso de cada degrau, então mudar a medida em cm nunca espreme os degraus. O painel mostra "N degraus · espelho · piso" e avisa se a escada ficou íngreme ou comprida demais; o botão **Profundidade ideal** ajusta para um piso de ~28 cm. Uma escada mais baixa que o andar não abre buraco no piso de cima.
 - **Móveis não atravessam paredes:** ao colocar, a prévia fica vermelha se o móvel entrar na parede (e não coloca); ao arrastar, ele desliza ao longo da parede; ao girar (R, botões ou campo de rotação), o giro é recusado se encostar. Encostar rente continua valendo. Quadros, armários aéreos, tomadas, cortinas, itens de teto e a rede ficam de fora. Segure **Alt** para posição livre. Se você levantar uma parede sobre móveis, aparece um aviso — nada é movido sozinho.

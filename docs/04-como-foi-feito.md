@@ -113,3 +113,12 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
   - Separados: `mesavidroaco` (só a mesa) e `cadeiracapa` (só a cadeira).
 - Item do catálogo pode ter **material padrão** por parte: `mats: { b: 'palhinha' }` na definição. `buildObject` junta `def.mats` com `o.mats`; no painel, *Liso* grava `'liso'` para tirar o padrão.
 - Helper `woven()` em `catalog.js`: aplica a textura trançada com a trama na escala real de cada painel (célula de ~11 cm de textura), em vez de esticá-la pelo tamanho da peça.
+
+## 13. Câmera estilo jogo (FPS) no modo Construir (versão 17)
+
+- Pedido do usuário: W A S D para a posição e o mouse para o ângulo, como nos jogos de tiro em primeira pessoa.
+- Como o botão esquerdo precisa ficar livre para construir, o "mouse olha" vale enquanto o **botão direito** está pressionado (como nos editores de jogos). `camera.js` intercepta o `pointerdown` do botão direito antes do OrbitControls e chama `lookAround()`: a câmera fica parada e o ponto que ela olha (`controls.target`) gira em volta dela. O cursor é travado (`requestPointerLock`) quando o navegador deixa; dentro do Artifact, sem trava, usa a diferença de posição do mouse.
+- O olhar para cima para um pouco abaixo do horizonte, no mesmo limite do `maxPolarAngle` do OrbitControls (senão ele puxaria a câmera de volta).
+- Ao soltar, `settleTarget()` leva o ponto de giro para onde o olhar encontra o piso, então zoom, Q / E e a bússola continuam naturais.
+- W A S D já andavam na direção da câmera; agora Shift + W A S D corre (2,5×).
+- Botão de olho no controle da câmera alterna para o modo antigo (botão direito gira em volta do ponto). A escolha fica em `localStorage` (`casasim.cammode`). Shift/Ctrl + botão direito continuam movendo a câmera.

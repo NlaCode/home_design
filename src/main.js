@@ -47,7 +47,7 @@ function welcome() {
       h('div', {}, h('span', {}, icon('buy', 22)), h('b', {}, 'Mobiliar'), h('small', {}, '100+ móveis com cores e medidas reais')),
       h('div', {}, h('span', {}, icon('paint', 22)), h('b', {}, 'Pintar'), h('small', {}, 'Tintas, azulejos, tijolos, madeira…')),
       h('div', {}, h('span', {}, icon('photo', 22)), h('b', {}, 'Criar com Foto'), h('small', {}, 'Sua foto vira objeto, textura ou planta'))),
-    h('p', { class: 'muted' }, 'Carregamos um sobrado de exemplo para você explorar. Para girar a câmera use o controle no canto inferior direito, Q / E, Espaço + arrastar ou o botão direito do mouse. A roda dá zoom.'),
+    h('p', { class: 'muted' }, 'Carregamos um sobrado de exemplo para você explorar. Para girar a câmera use o controle no canto inferior direito, Q / E ou Espaço + arrastar. Como nos jogos: segure o botão direito e mova o mouse para olhar, e use W A S D para andar. A roda dá zoom.'),
     h('div', { class: 'row end' },
       h('button', { class: 'btn', onclick: () => { m.close(); showHelp(); } }, 'Ver ajuda'),
       h('button', { class: 'btn', onclick: async () => { const { newProject } = await import('./state.js'); replaceProject(newProject()); sync(); m.close(); toast('Terreno vazio. Use a ferramenta Cômodo para começar!'); pickBuildTool('room'); } }, 'Começar do zero'),

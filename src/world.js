@@ -636,7 +636,9 @@ function keyboardCamera(dt) {
   if (k.has('d') || (arrows && k.has('arrowright'))) mv.add(right);
   if (k.has('a') || (arrows && k.has('arrowleft'))) mv.sub(right);
   if (mv.lengthSq()) {
-    mv.normalize().multiplyScalar(sp);
+    // Shift + W A S D corre (como nos jogos); Shift + setas continua girando
+    const run = k.has('shift') && ['w', 'a', 's', 'd'].some((x) => k.has(x)) ? 2.5 : 1;
+    mv.normalize().multiplyScalar(sp * run);
     c.target.add(mv); cam.position.add(mv);
   }
   if (!W.planMode && (k.has('q') || k.has('e'))) {

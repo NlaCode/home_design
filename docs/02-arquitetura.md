@@ -66,7 +66,7 @@ flowchart LR
 - **Visibilidade:** andares acima do atual ficam ocultos. Telhados: automático (aparece ao subir de andar), sempre visível ou oculto.
 - **Recorte de paredes (cutaway):** cada parede tem material próprio. As paredes cuja face aponta para a câmera recebem um plano de corte (`clippingPlanes`) a 35 cm do piso.
 - **Seleção (`pick`)** usa raycast e ignora a parte recortada da parede (invisível).
-- **Câmeras:** perspectiva com OrbitControls (botão direito gira, meio move, roda aproxima) mais os controles de `camera.js` e ortográfica para a planta 2D.
+- **Câmeras:** perspectiva com OrbitControls (meio move, roda aproxima; o botão direito é interceptado por `camera.js` para olhar em volta no estilo FPS, ou fica com o OrbitControls no modo órbita) mais os controles de `camera.js` e ortográfica para a planta 2D.
 - **Luz:** céu em shader, sol com sombras, hemisfério; à noite as luminárias acendem (pool de 8 luzes pontuais para as mais próximas da câmera).
 
 ## Interface

@@ -5,7 +5,7 @@ import { W, focusOn } from './world.js';
 import { S } from './state.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { clamp } from './util.js';
+import { clamp, floorY } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MIN_PHI = 0.12;
@@ -13,6 +13,9 @@ const STEP = Math.PI / 4; // um clique nos botões de girar = 45°
 const anim = { az: 0, pol: 0, zoom: 1 };
 const hold = { az: 0, pol: 0, zoom: 0 };
 let spaceDown = false;
+// Botão direito: 'fps' = olhar em volta parado no lugar (como nos jogos); 'orbit' = girar em volta do ponto
+let camMode = 'fps';
+try { if (localStorage.getItem('casasim.cammode') === 'orbit') camMode = 'orbit'; } catch { /* sem armazenamento */ }
 
 const canOrbit = () => !W.walking && !W.planMode;
 
@@ -26,6 +29,35 @@ export function orbit(dAz, dPol = 0) {
   sph.phi = clamp(sph.phi + dPol, MIN_PHI, c.maxPolarAngle);
   off.setFromSpherical(sph);
   cam.position.copy(c.target).add(off);
+}
+
+/** Estilo FPS: vira o olhar (dYaw para os lados, dPitch para cima/baixo) sem sair do lugar. */
+export function lookAround(dYaw, dPitch = 0) {
+  if (!canOrbit()) return;
+  const c = W.controls, cam = W.camera;
+  const dir = c.target.clone().sub(cam.position);
+  const dist = Math.max(2, dir.length());
+  let yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(clamp(dir.y / dist, -1, 1));
+  yaw += dYaw;
+  // limite de cima casa com o maxPolarAngle do OrbitControls (senão ele puxaria a câmera)
+  pitch = clamp(pitch + dPitch, -1.45, -(Math.PI / 2 - c.maxPolarAngle) - 0.01);
+  dir.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)).multiplyScalar(dist);
+  c.target.copy(cam.position).add(dir);
+}
+
+/** Depois de olhar em volta, leva o ponto de giro/zoom para onde o olhar encontra o piso. */
+function settleTarget() {
+  const c = W.controls, cam = W.camera;
+  const dir = c.target.clone().sub(cam.position).normalize();
+  if (dir.y > -0.05) return;
+  const t = (floorY(S.level) - cam.position.y) / dir.y;
+  if (t > c.minDistance && t < c.maxDistance) c.target.copy(cam.position).addScaledVector(dir, t);
+}
+
+function setCamMode(m) {
+  camMode = m;
+  try { localStorage.setItem('casasim.cammode', m); } catch { /* sem armazenamento */ }
+  updateModeBtn();
 }
 
 function dolly(f) {
@@ -96,7 +128,16 @@ function tick(dt) {
 }
 
 // ---------- Painel na tela ----------
-let el, needle, pad;
+let el, needle, pad, modeBtn;
+
+function updateModeBtn() {
+  if (!modeBtn) return;
+  const fps = camMode === 'fps';
+  const t = fps ? 'Botão direito: olhar em volta, estilo jogo (clique para girar em volta de um ponto)' : 'Botão direito: girar em volta de um ponto (clique para olhar em volta, estilo jogo)';
+  modeBtn.title = t; modeBtn.setAttribute('aria-label', t);
+  modeBtn.setAttribute('aria-pressed', fps ? 'true' : 'false');
+  modeBtn.replaceChildren(icon(fps ? 'eye' : 'orbit', 16));
+}
 
 /** Botão que gira um passo ao clicar e gira sem parar enquanto está pressionado. */
 function holdBtn(label, title, onStep, onHold) {
@@ -154,10 +195,12 @@ function buildWidget(stage) {
   const zin = holdBtn(icon('plus', 16), 'Aproximar (Z)', () => { anim.zoom *= 0.75; }, (on) => { hold.zoom = on ? -1.2 : 0; });
   const zout = holdBtn(icon('minus', 16), 'Afastar (X)', () => { anim.zoom /= 0.75; }, (on) => { hold.zoom = on ? 1.2 : 0; });
   const center = h('button', { class: 'cam-btn', type: 'button', title: 'Centralizar na casa', 'aria-label': 'Centralizar na casa', onclick: centerHouse }, icon('center', 16));
+  modeBtn = h('button', { class: 'cam-btn', type: 'button', onclick: () => setCamMode(camMode === 'fps' ? 'orbit' : 'fps') });
+  updateModeBtn();
 
   el = h('div', { id: 'camctl', role: 'group', 'aria-label': 'Câmera' },
     h('div', { class: 'cam-row' }, rotL, pad, rotR),
-    h('div', { class: 'cam-row small' }, up, down, zin, zout, center));
+    h('div', { class: 'cam-row small' }, up, down, zin, zout, center, modeBtn));
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   stage.appendChild(el);
 }
@@ -201,6 +244,38 @@ function canvasHooks() {
   };
   cv.addEventListener('pointerup', end, { capture: true });
   cv.addEventListener('pointercancel', end, { capture: true });
+
+  // Estilo FPS: segurar o botão direito e mover o mouse vira o olhar (W A S D andam para onde se olha).
+  // Shift/Ctrl + direito continuam com o OrbitControls (mover a câmera).
+  let look = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 2 || camMode !== 'fps' || !canOrbit() || e.shiftKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
+    try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* trava do cursor indisponível (ex.: dentro de iframe) */ }
+    document.body.classList.add('cam-looking');
+  }, { capture: true });
+  cv.addEventListener('pointermove', (e) => {
+    if (!look) return;
+    e.stopImmediatePropagation();
+    const locked = document.pointerLockElement === cv;
+    const dx = locked ? e.movementX : e.clientX - look.x, dy = locked ? e.movementY : e.clientY - look.y;
+    look.x = e.clientX; look.y = e.clientY;
+    lookAround(-dx * 0.0035, -dy * 0.0035);
+  }, { capture: true });
+  const endLook = (e) => {
+    if (!look || (e.type === 'pointerup' && e.button !== 2)) return;
+    e.stopImmediatePropagation?.();
+    look = null;
+    if (document.pointerLockElement === cv) document.exitPointerLock();
+    document.body.classList.remove('cam-looking');
+    settleTarget();
+  };
+  cv.addEventListener('pointerup', endLook, { capture: true });
+  cv.addEventListener('pointercancel', endLook, { capture: true });
+  window.addEventListener('blur', endLook);
 
   // Touchpad: deslizar dois dedos para os lados gira (para cima/baixo continua sendo zoom).
   // Shift + roda do mouse também chega aqui como deslize lateral.

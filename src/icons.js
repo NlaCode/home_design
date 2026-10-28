@@ -6,7 +6,7 @@ import {
   CookingPot, Bed, Bath, Laptop, Frame, Lamp, Trees, Utensils, Plug, Images, Warehouse, Circle, FilePlus,
   Save, FolderOpen, ImageDown, Box, Map, Keyboard, Search, Layers, Ruler, Sun, Sunrise, Moon, Undo2, Redo2,
   Camera, Menu, ChevronUp, ChevronDown, RectangleVertical, SquareBottomDashedScissors, PanelBottom, LandPlot,
-  Eraser, Pipette, Info, Sparkles, Move, Check, Scissors, Mountain, Lightbulb,
+  Eraser, Pipette, Info, Sparkles, Move, Check, Scissors, Mountain, Lightbulb, Eye, Orbit,
 } from 'lucide';
 
 const SET = {
@@ -18,7 +18,7 @@ const SET = {
   ruler: Ruler, sun: Sun, sunrise: Sunrise, moon: Moon, undo: Undo2, redo: Redo2, camera: Camera, menu: Menu,
   up: ChevronUp, down: ChevronDown, wallsUp: RectangleVertical, wallsCut: SquareBottomDashedScissors,
   wallsDown: PanelBottom, lot: LandPlot, eraser: Eraser, pipette: Pipette, info: Info, sparkles: Sparkles,
-  move: Move, check: Check, scissors: Scissors, relief: Mountain, bulb: Lightbulb,
+  move: Move, check: Check, scissors: Scissors, relief: Mountain, bulb: Lightbulb, eye: Eye, orbit: Orbit,
   // categorias do catálogo
   sala: Sofa, cozinha: CookingPot, quarto: Bed, banheiro: Bath, escritorio: Laptop, decor: Frame, luz: Lamp,
   externo: Trees, jantar: Utensils, eletrica: Plug, meus: Images,
