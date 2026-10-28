@@ -631,15 +631,32 @@ function keyboardCamera(dt) {
   const k = W.keys;
   // Shift + setas gira/inclina (camera.js); sem Shift, as setas andam.
   const arrows = !k.has('shift') || W.planMode;
-  if (k.has('w') || (arrows && k.has('arrowup'))) mv.add(fwd);
-  if (k.has('s') || (arrows && k.has('arrowdown'))) mv.sub(fwd);
+  // Frente/trás seguem o olhar inteiro (estilo FPS voando): olhando para baixo, W desce e S sobe.
+  // A / D andam de lado, sempre na horizontal. Na planta 2D tudo continua plano.
+  const look = new THREE.Vector3().subVectors(c.target, cam.position);
+  const fwd3 = !W.planMode && look.lengthSq() > 1e-6 ? look.clone().normalize() : fwd;
+  if (k.has('w') || (arrows && k.has('arrowup'))) mv.add(fwd3);
+  if (k.has('s') || (arrows && k.has('arrowdown'))) mv.sub(fwd3);
   if (k.has('d') || (arrows && k.has('arrowright'))) mv.add(right);
   if (k.has('a') || (arrows && k.has('arrowleft'))) mv.sub(right);
   if (mv.lengthSq()) {
     // Shift + W A S D corre (como nos jogos); Shift + setas continua girando
     const run = k.has('shift') && ['w', 'a', 's', 'd'].some((x) => k.has(x)) ? 2.5 : 1;
     mv.normalize().multiplyScalar(sp * run);
+    if (!W.planMode) {
+      // não atravessa o piso do andar atual
+      const minY = floorY(S.level) + 0.5;
+      if (cam.position.y + mv.y < minY) mv.y = Math.min(0, minY - cam.position.y) || 0;
+    }
     c.target.add(mv); cam.position.add(mv);
+    if (!W.planMode && mv.y) {
+      // depois de subir/descer, o ponto de giro/zoom volta para onde o olhar encontra o piso
+      const dir = look.normalize();
+      if (dir.y < -0.05) {
+        const t = (floorY(S.level) - cam.position.y) / dir.y;
+        if (t > c.minDistance && t < c.maxDistance) c.target.copy(cam.position).addScaledVector(dir, t);
+      }
+    }
   }
   if (!W.planMode && (k.has('q') || k.has('e'))) {
     const ang = (k.has('q') ? 1 : -1) * dt * 1.6;

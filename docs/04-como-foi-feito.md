@@ -121,4 +121,5 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - O olhar para cima para um pouco abaixo do horizonte, no mesmo limite do `maxPolarAngle` do OrbitControls (senão ele puxaria a câmera de volta).
 - Ao soltar, `settleTarget()` leva o ponto de giro para onde o olhar encontra o piso, então zoom, Q / E e a bússola continuam naturais.
 - W A S D já andavam na direção da câmera; agora Shift + W A S D corre (2,5×).
+- W / S seguem o olhar inteiro, não só a direção no chão: olhando de cima para baixo, W desce e S sobe (voo livre, como nos editores). A / D continuam na horizontal. A câmera para a 50 cm do piso do andar atual, e depois de subir ou descer o ponto de giro volta para onde o olhar encontra o piso. Na planta 2D nada muda.
 - Botão de olho no controle da câmera alterna para o modo antigo (botão direito gira em volta do ponto). A escolha fica em `localStorage` (`casasim.cammode`). Shift/Ctrl + botão direito continuam movendo a câmera.
