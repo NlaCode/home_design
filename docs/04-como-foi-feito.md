@@ -90,3 +90,9 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - Depois de olhar a foto ampliada em pedaços (e com a correção do usuário), ficou claro que o conjunto real é uma **porta balcão de correr**: quatro folhas — veneziana, vidro, vidro, veneziana — com os vidros num trilho à frente. Virou `portabalcao` (240 × 215 cm), com a opção *Folhas de vidro abertas*: as folhas de vidro correm para as laterais e param na frente das venezianas.
 - Aberturas agora aceitam `toggles` na definição (como os móveis do catálogo); o painel de propriedades mostra uma caixa de seleção e grava o campo na abertura (ex.: `aberta`).
 - Mais dois pedidos do usuário: o sofá diva da casa dele (`sofadiva`, 200 × 88 × 78 cm, com a opção *Braço do outro lado*) e um botão de salvar o projeto na barra de cima. O Ctrl+S, que antes só abria o menu (e nem isso, desde que o título do botão mudou), agora chama `saveFile()` direto.
+
+## 10. Móveis não atravessam paredes (versão 14)
+
+- `src/collide.js`: `wallHit()` testa o retângulo do móvel contra cada parede (eixos separadores, margem de 2 cm para poder encostar). `collisionExempt()` libera quadros/aéreos (`wall`), itens de teto (`ceiling`) e a rede (`span`).
+- Aplicado ao colocar (prévia vermelha + clique recusado), ao arrastar (desliza em X ou Z) e ao girar (`rotateObject()` em `tools.js`, usado pelo R, pelos botões e pelo campo de rotação). Alt = posição livre.
+- Projetos antigos carregam sem mudar: a regra vale só para colocações, arrastos e giros novos; móvel que já estava na parede pode ser arrastado para fora.

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { S, edit, undo, redo, replaceProject, newProject, exportProject, addAsset, findObj, findWall, findRoof, getLevel } from './state.js';
 import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn } from './world.js';
-import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan } from './tools.js';
+import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan, rotateObject } from './tools.js';
 import { CATS, ITEMS, ITEM_MAP } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
 import { OPENINGS, openingDef, ROOF_STYLES } from './build.js';
@@ -517,7 +517,7 @@ export function renderProps(sel) {
     };
     // opções liga/desliga do item (ex.: cortina fechada)
     for (const tg of def.toggles || []) p.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[tg.key], onchange: (e) => upd((x) => { if (e.target.checked) x[tg.key] = true; else delete x[tg.key]; }) }), tg.label));
-    const turn = (a) => upd((x) => { x.rot = (x.rot || 0) + a; if (def.span) Object.assign(x, fitSpan(x.x, x.z, x.rot, x.level, false)); });
+    const turn = (a) => rotateObject(o.id, a);
     p.append(h('div', { class: 'row wrap' },
       h('button', { class: 'btn', title: def.span ? 'Esticar entre as outras duas paredes (R)' : 'Girar 90° (R)', onclick: () => turn(Math.PI / 2) }, icon('rotR', 16), '90°'),
       def.span ? null : h('button', { class: 'btn', title: 'Girar 15° (Shift+R)', onclick: () => turn(Math.PI / 12) }, icon('rotR', 16), '15°'),
@@ -550,7 +550,8 @@ export function renderProps(sel) {
     p.append(measure('Profundidade', dims[2] * s[2], 0.02, 12, (v) => { setDim(2, v); renderProps(sel); }));
     p.append(measure('Altura', dims[1] * s[1], 0.02, 6, (v) => { setDim(1, v); renderProps(sel); }));
     p.append(measure('Altura do chão', o.y || 0, 0, LEVEL_H - 0.05, (v) => upd((x) => { x.y = v; })));
-    p.append(measure('Rotação', (((deg(o.rot || 0) % 360) + 360) % 360) / 100, 0, 3.59, (v) => upd((x) => { x.rot = rad(Math.round(v * 100)); }), { unit: 'graus', noSlider: true }));
+    // passa pelo rotateObject para respeitar a regra de não atravessar paredes
+    p.append(measure('Rotação', (((deg(o.rot || 0) % 360) + 360) % 360) / 100, 0, 3.59, (v) => { rotateObject(o.id, rad(Math.round(v * 100)) - (o.rot || 0)); renderProps(sel); }, { unit: 'graus', noSlider: true }));
     p.append(h('div', { class: 'row wrap' }, h('button', { class: 'btn mini', onclick: () => { upd((x) => { delete x.s; }); renderProps(sel); } }, 'Tamanho original')));
     colorBlock();
     if (!o.type.startsWith('c:')) {

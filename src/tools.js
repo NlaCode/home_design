@@ -6,6 +6,8 @@ import { buildWall, buildRoof, openingDef } from './build.js';
 import { objectDef } from './objects.js';
 import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
 import { bus } from './bus.js';
+import { objectHitsWall } from './collide.js';
+import { toast } from './dom.js';
 import { floorY, LEVEL_H, BASE, SLAB, uid, snap, wallLen, wallDir, wallNormalA, fmtM, pointSeg, clamp, rad, deg } from './util.js';
 
 export const T = {
@@ -68,6 +70,50 @@ function ghostify(g, color) {
     m.castShadow = false;
   });
   return g;
+}
+
+// Pinta a prévia de vermelho (posição inválida) e restaura a cor original depois
+function tintGhost(g, bad) {
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (!x.color) continue;
+      if (x.userData._oc === undefined) x.userData._oc = x.color.getHex();
+      x.color.setHex(bad ? 0xe5484d : x.userData._oc);
+    }
+  });
+}
+
+// Este móvel (com a nova posição/rotação) ficaria dentro de uma parede? Alt = posição livre.
+function blockedAt(o, pos, e) {
+  return !e?.altKey && objectHitsWall(o, pos);
+}
+
+/** Gira um objeto já colocado; recusa se ele passaria a invadir uma parede (a menos que já estivesse dentro). */
+export function rotateObject(id, delta, e) {
+  const o = findObj(id);
+  if (!o) return false;
+  const rot = (o.rot || 0) + delta;
+  if (!e?.altKey && objectHitsWall(o, { rot }) && !objectHitsWall(o, {})) { toast('Não dá para girar aqui: encostaria na parede.'); return false; }
+  edit((d) => {
+    const x = d.objects.find((q) => q.id === id);
+    x.rot = rot;
+    if (objectDef(x)?.span) Object.assign(x, fitSpan(x.x, x.z, x.rot, x.level, false));
+  });
+  return true;
+}
+
+// Avisa quando uma parede nova passa por cima de móveis (não move nada)
+function objectsInWalls(L) {
+  const ids = new Set();
+  for (const o of S.data.objects) if (o.level === L && objectHitsWall(o, {}, 0.02)) ids.add(o.id);
+  return ids;
+}
+function buildWithWarning(L, fn) {
+  const before = objectsInWalls(L);
+  edit(fn);
+  const n = [...objectsInWalls(L)].filter((id) => !before.has(id)).length;
+  if (n) toast(n === 1 ? '1 móvel ficou dentro da parede nova — arraste-o para fora.' : `${n} móveis ficaram dentro da parede nova — arraste-os para fora.`, 'info', 5000);
 }
 
 // ---------- Paredes: adicionar sem sobrepor ----------
@@ -194,7 +240,10 @@ export function wallSideFacing(w, region) {
 const tools = {};
 
 tools.select = {
-  hint: 'Clique para selecionar · arraste para mover · R gira · Del apaga · Ctrl+D duplica',
+  hint: 'Clique para selecionar · arraste para mover (Alt = posição livre) · R gira · Del apaga · Ctrl+D duplica',
+  key(e) {
+    if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e); return true; }
+  },
   down(e) {
     const ndc = ndcFromEvent(e);
     const h = pick(ndc, ['object', 'opening', 'wall', 'roof'], { level: undefined });
@@ -208,7 +257,7 @@ tools.select = {
       if (o && o.level !== S.level && !W.viewAll) { /* objeto de outro andar */ }
       sel = { kind: 'object', id: ud.id };
       const gp = ground(e);
-      if (o && gp) this.drag = { kind: 'object', id: o.id, off: { x: o.x - gp.x, z: o.z - gp.z }, moved: false };
+      if (o && gp) this.drag = { kind: 'object', id: o.id, off: { x: o.x - gp.x, z: o.z - gp.z }, moved: false, checking: !objectHitsWall(o, {}) };
     } else if (ud.kind === 'opening') {
       sel = { kind: 'opening', id: ud.id, oid: ud.oid };
       this.drag = { kind: 'opening', wallId: ud.id, oid: ud.oid, moved: false };
@@ -228,7 +277,18 @@ tools.select = {
     W.canvas.style.cursor = 'grabbing';
     if (this.drag.kind === 'object') {
       const o = findObj(this.drag.id);
-      const pos = placementFor(e, o, this.drag.off);
+      let pos = placementFor(e, o, this.drag.off);
+      if (pos && !e.altKey) {
+        const hit = (q) => objectHitsWall(o, q);
+        if (!hit(pos)) this.drag.checking = true; // objeto que já nascia dentro da parede pode sair livremente
+        else if (this.drag.checking) {
+          const px = { ...pos, z: o.z }, pz = { ...pos, x: o.x };
+          // desliza só em X ou só em Z; se os dois estiverem livres, vence o de maior deslocamento
+          const okX = !hit(px), okZ = !hit(pz);
+          if (okX && okZ) pos = Math.abs(pos.x - o.x) >= Math.abs(pos.z - o.z) ? px : pz;
+          else pos = okX ? px : okZ ? pz : null;
+        }
+      }
       if (pos) live((d) => { const oo = d.objects.find((x) => x.id === o.id); Object.assign(oo, pos); }, 'objects');
       sync();
     } else if (this.drag.kind === 'opening') {
@@ -331,7 +391,7 @@ export function fitSpan(x, z, rot, level, tryOther = true) {
 }
 
 tools.place = {
-  hint: 'Clique para colocar · Shift mantém colocando · R gira · Esc cancela',
+  hint: 'Clique para colocar · Shift mantém colocando · R gira · Alt = posição livre · Esc cancela',
   start(opts) {
     clearHelpers();
     const def = objectDef(opts.type);
@@ -343,6 +403,7 @@ tools.place = {
     const rec = makeObjectRecord(this.obj, true);
     if (!rec) return;
     this.ghost = rec.group;
+    this.bad = false;
     W.helpers.add(this.ghost);
     this.ghost.visible = false;
   },
@@ -352,14 +413,19 @@ tools.place = {
     const reshape = pos.len !== undefined && (pos.len !== this.obj.len || pos.free !== this.obj.free);
     Object.assign(this.obj, pos);
     if (reshape) this.rebuild();
-    if (objectDef(this.obj)?.span) showTip(e, this.obj.free ? 'Sem duas paredes por perto: rede com suporte · R gira' : `Entre paredes: ${(this.obj.len * 100).toFixed(0)} cm`);
+    this.bad = blockedAt(this.obj, {}, e);
+    tintGhost(this.ghost, this.bad);
+    if (this.bad) showTip(e, 'Não cabe aqui: está dentro de uma parede · Alt = posição livre');
+    else if (!objectDef(this.obj)?.span) showTip(e, null);
+    if (!this.bad && objectDef(this.obj)?.span) showTip(e, this.obj.free ? 'Sem duas paredes por perto: rede com suporte · R gira' : `Entre paredes: ${(this.obj.len * 100).toFixed(0)} cm`);
     this.ghost.visible = true;
     this.ghost.position.set(pos.x, floorY(S.level) + pos.y, pos.z);
     this.ghost.rotation.y = this.obj.rot;
-    W.canvas.style.cursor = 'copy';
+    W.canvas.style.cursor = this.bad ? 'not-allowed' : 'copy';
   },
   down(e) {
     if (!this.ghost?.visible) return;
+    if (this.bad && !e.altKey) return;
     const o = { ...this.obj, id: 'o' + uid(), level: S.level };
     if (!o.colors) delete o.colors;
     if (!o.s) delete o.s;
@@ -378,7 +444,11 @@ tools.place = {
         this.rebuild();
         if (this.ghost) { this.ghost.visible = true; this.ghost.position.set(this.obj.x, floorY(S.level), this.obj.z); }
       }
-      if (this.ghost) this.ghost.rotation.y = this.obj.rot;
+      if (this.ghost) {
+        this.ghost.rotation.y = this.obj.rot;
+        this.bad = blockedAt(this.obj, {}, e);
+        tintGhost(this.ghost, this.bad);
+      }
       return true;
     }
   },
@@ -455,7 +525,7 @@ tools.wall = {
     const { a, b } = this;
     this.a = null;
     if (Math.hypot(b.x - a.x, b.z - a.z) < 0.1) return;
-    edit((d) => addWallsSmart(d, S.level, [{ x1: a.x, z1: a.z, x2: b.x, z2: b.z }], wallProps()));
+    buildWithWarning(S.level, (d) => addWallsSmart(d, S.level, [{ x1: a.x, z1: a.z, x2: b.x, z2: b.z }], wallProps()));
   },
   key(e) {
     if (e.key.toLowerCase() !== 'r' || !exactLen()) return false;
@@ -486,7 +556,7 @@ function roomPreview(r, e) {
 }
 
 function buildRoom(r) {
-  edit((d) => {
+  buildWithWarning(S.level, (d) => {
     addWallsSmart(d, S.level, [
       { x1: r.x0, z1: r.z0, x2: r.x1, z2: r.z0 }, { x1: r.x1, z1: r.z0, x2: r.x1, z2: r.z1 },
       { x1: r.x1, z1: r.z1, x2: r.x0, z2: r.z1 }, { x1: r.x0, z1: r.z1, x2: r.x0, z2: r.z0 },

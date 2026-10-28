@@ -2,7 +2,7 @@
 import * as worldMod from './world.js';
 import { S, onChange, idbGet, replaceProject, findObj, edit } from './state.js';
 import { initWorld, sync, W, buildLot, setSelection, focusOn, setTime } from './world.js';
-import { initTools, setTool, toolKey, deleteThing, T, fitSpan } from './tools.js';
+import { initTools, setTool, toolKey, deleteThing, T, fitSpan, rotateObject } from './tools.js';
 import { objectDef } from './objects.js';
 import { initCamera } from './camera.js';
 import { initUI, setMode, changeLevel, pickBuildTool, doUndo, doRedo, duplicateSel, showHelp, renderProps, saveFile } from './ui.js';
@@ -78,11 +78,7 @@ function keyboard() {
     }
     if (k === 'delete' || k === 'backspace') { if (W.selection) { deleteThing(W.selection); renderProps(null); } return; }
     if (k === 'r' && W.selection?.kind === 'object') {
-      edit((d) => {
-        const o = d.objects.find((x) => x.id === W.selection.id);
-        o.rot = (o.rot || 0) + (e.shiftKey ? Math.PI / 12 : Math.PI / 2);
-        if (objectDef(o)?.span) Object.assign(o, fitSpan(o.x, o.z, o.rot, o.level, false));
-      });
+      rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e);
       return;
     }
     if (k === 'pageup') { e.preventDefault(); changeLevel(1); return; }
