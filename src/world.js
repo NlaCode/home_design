@@ -625,8 +625,10 @@ function keyboardCamera(dt) {
   if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
   fwd.normalize();
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-  const dist = W.planMode ? 30 / W.ortho.zoom : cam.position.distanceTo(c.target);
-  const sp = Math.max(4, dist * 0.9) * dt;
+  // Velocidade pela altura da câmera (não pela distância até o ponto que ela olha): assim subir e descer
+  // têm a mesma velocidade na mesma altura, e perto do chão ela fica mais lenta e precisa.
+  const dist = W.planMode ? 30 / W.ortho.zoom : Math.max(0, cam.position.y - floorY(S.level)) * 1.6;
+  const sp = Math.max(3, dist * 0.9) * dt;
   const mv = new THREE.Vector3();
   const k = W.keys;
   // Shift + setas gira/inclina (camera.js); sem Shift, as setas andam.
