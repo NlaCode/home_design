@@ -131,3 +131,13 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 - `startWalk()` agora procura o lugar livre mais perto (círculos de 15 cm em 15 cm, até 3 m).
 - `blocked()` recebe a posição atual: quem já está encostado ou dentro de uma parede sempre pode se afastar dela (só é recusado o passo que chega mais perto). Atravessar continua impossível.
 - Versão 22: no Passear o olhar também passou para o **botão direito** (antes era o esquerdo, que travava o cursor até apertar Esc), para o comando ser o mesmo do modo Construir. O cursor trava só enquanto o botão está pressionado, e o OrbitControls fica desligado durante o passeio.
+
+## 15. Cozinha da casa do usuário (versão 23)
+
+Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo em *Mobiliar → Cozinha*:
+
+- `armario_cozinha.jpeg` → `armariocozinha` (160 × 50 × 210 cm): torre de 60 cm (3 gavetas, nicho aberto, 2 portas basculantes), balcão de 1 m sobre pés de metal (2 + 3 gavetas) e aéreo com 9 nichos de copos, vão das taças e porta basculante ripada. Madeira freijó com frentes creme e puxadores bronze.
+- `movel_pia.jpeg` → `piagranito` (210 × 60 × 92 cm): três módulos de carvalho (3 gavetas, porta da cuba, 2 gavetões) com puxador em perfil, módulo mais baixo com nicho e gaveta, tampo de **granito marrom** (textura nova `granitomarrom`) com a ponta direita arredondada, cuba de inox e torneira branca de parede.
+- `fogao.jpeg` → `fogao5preto` (76 × 64 × 92 cm): mesa de vidro preta, 5 bocas (tripla chama no meio), três grades de ferro, 6 botões, forno com visor e puxador de inox. Opção *Com panelas*.
+- `prateleiras_cozinhas.jpeg` → `prateleirascozinha` (270 cm, item de parede a 1,35 m): três prateleiras com mãos-francesas cromadas e o nicho trapezoidal pendurado. Opção *Com louças e potes*.
+- `mesa_bebedouro.jpeg` → `mesabebedouro`: mesinha de madeira com travessas e prateleira baixa, com bebedouro de galão em cima. Opção *Sem o bebedouro (só a mesa)*.

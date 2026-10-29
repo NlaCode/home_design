@@ -1778,6 +1778,221 @@ export const ITEMS = [
       put(W / 2 + 0.11, 0, -Math.PI / 2, 'c'); put(-W / 2 - 0.11, 0, Math.PI / 2, 'c');
     },
   },
+  {
+    id: 'armariocozinha', name: 'Armário de cozinha (torre, balcão e aéreo)', cat: 'cozinha', w: 1.6, d: 0.5, h: 2.1,
+    colors: { a: '#b47a45', b: '#e4ded0', c: '#5d564c' }, slots: ['Madeira', 'Frentes', 'Puxadores'], mats: { a: 'freijo' },
+    build(k) {
+      const D = 0.5, t = 0.018, zf = D / 2;
+      const handle = (x, y, z, w = 0.16) => { k.box(w, 0.016, 0.012, 'c', x, y, z + 0.006); k.box(w, 0.004, 0.02, 'c', x, y + 0.012, z + 0.01); };
+      const front = (x, y0, y1, w, top = true) => {
+        k.box(w - 0.006, y1 - y0 - 0.006, 0.018, 'b', x, y0 + 0.003, zf + 0.009);
+        handle(x, top ? y1 - 0.05 : y0 + 0.03, zf + 0.018);
+      };
+      // ---- torre (60 cm): 3 gavetas, nicho aberto e 2 portas basculantes
+      const xt = -0.5, tw = 0.6, H = 2.1;
+      for (const s of [-1, 1]) k.box(t, H, D, 'a', xt + s * (tw / 2 - t / 2), 0, 0);
+      k.box(tw, t, D, 'a', xt, H - t, 0);
+      k.box(tw - 2 * t, 0.05, D - 0.02, 'a', xt, 0, -0.01);
+      k.box(tw - 2 * t, H, 0.01, 'a', xt, 0, -D / 2 + 0.005);
+      for (const y of [0.78, 1.2]) k.box(tw - 2 * t, t, D - 0.02, 'a', xt, y, -0.01);
+      const iw = tw - 2 * t;
+      front(xt, 0.05, 0.36, iw); front(xt, 0.36, 0.62, iw); front(xt, 0.62, 0.78, iw);
+      front(xt, 1.22, 1.65, iw, false); front(xt, 1.65, H - t, iw, false);
+      // ---- balcão (1 m) sobre pés de metal: 2 gavetas à esquerda, 3 à direita
+      const xb = 0.3, bw = 1.0, y0 = 0.1, yt = 0.82;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(0.035, y0, 0.035, 'metal', xb + sx * (bw / 2 - 0.04), 0, sz * (D / 2 - 0.05));
+      for (const s of [-1, 1]) k.box(t, yt - y0, D, 'a', xb + s * (bw / 2 - t / 2), y0, 0);
+      k.box(bw - 2 * t, t, D, 'a', xb, y0, 0);
+      k.box(bw - 2 * t, yt - y0, 0.01, 'a', xb, y0, -D / 2 + 0.005);
+      const xd = 0.26;
+      k.box(t, yt - y0, D, 'a', xd, y0, 0);
+      k.box(bw + 0.01, 0.03, D + 0.01, 'a', xb, yt, 0.002);
+      const lx0 = xb - bw / 2 + t, rx1 = xb + bw / 2 - t;
+      const lw = xd - t / 2 - lx0, rw = rx1 - (xd + t / 2);
+      front(lx0 + lw / 2, y0 + 0.015, 0.465, lw); front(lx0 + lw / 2, 0.465, yt - 0.005, lw);
+      const rcx = xd + t / 2 + rw / 2;
+      front(rcx, y0 + 0.015, 0.345, rw); front(rcx, 0.345, 0.575, rw); front(rcx, 0.575, yt - 0.005, rw);
+      // ---- aéreo (1 m): nichos de copos, vão das taças e porta basculante ripada
+      const ya = 1.42, ha = H - ya, da = 0.35, za = -D / 2 + da / 2, xa0 = xb - bw / 2, aw = bw;
+      for (const s of [-1, 1]) k.box(t, ha, da, 'a', xb + s * (aw / 2 - t / 2), ya, za);
+      k.box(aw, t, da, 'a', xb, H - t, za); k.box(aw - 2 * t, t, da, 'a', xb, ya, za);
+      k.box(aw - 2 * t, ha, 0.01, k.mat('a', { color: '#5a3a20' }), xb, ya, -D / 2 + 0.005);
+      const yc = 1.92, yg = 1.76;
+      k.box(aw - 2 * t, t, da - 0.01, 'a', xb, yc - t, za); k.box(aw - 2 * t, t, da - 0.01, 'a', xb, yg - t, za);
+      const n = 9, cw = (aw - 2 * t) / n;
+      const blue = k.mat('copoazul', { color: '#1f2c6e', transparent: true, opacity: 0.85, roughness: 0.15 });
+      for (let i = 0; i < n; i++) {
+        const cx = xa0 + t + cw * (i + 0.5);
+        if (i > 0) k.box(0.012, H - t - yc, da - 0.01, 'a', xa0 + t + cw * i, yc, za);
+        k.cyl(0.028, 0.025, 0.11, i > 6 ? 'black' : blue, cx, yc, za, 12);
+      }
+      k.box(t, yc - t - yg, da - 0.01, 'a', xa0 + 0.45, yg, za);
+      for (let i = 0; i < 12; i++) { // taças
+        const gx = xa0 + 0.06 + i * 0.075, gz = za + (i % 2 ? 0.05 : -0.04);
+        k.cyl(0.026, 0.026, 0.004, 'glass', gx, yg, gz, 10); k.cyl(0.004, 0.004, 0.07, 'glass', gx, yg, gz, 6); k.cyl(0.032, 0.012, 0.06, 'glass', gx, yg + 0.07, gz, 12);
+      }
+      // porta ripada
+      const pz = za + da / 2;
+      k.box(aw - 0.01, yg - t - ya - 0.004, 0.016, 'a', xb, ya + 0.002, pz + 0.008);
+      const slats = Math.round((aw - 0.08) / 0.038);
+      for (let i = 0; i < slats; i++) k.box(0.024, yg - t - ya - 0.05, 0.012, 'a', xa0 + 0.04 + (i + 0.5) * ((aw - 0.08) / slats), ya + 0.025, pz + 0.022);
+    },
+  },
+  {
+    id: 'fogao5preto', name: 'Fogão 5 bocas preto (mesa de vidro)', cat: 'cozinha', w: 0.76, d: 0.64, h: 0.92,
+    colors: { a: '#16171a', b: '#0a0b0d', c: '#c9ccd0' }, slots: ['Corpo', 'Vidro', 'Metais'],
+    toggles: [{ key: 'panelas', label: 'Com panelas' }],
+    build(k, o = {}) {
+      const W = 0.76, D = 0.62, zf = D / 2;
+      const glass = k.mat('b', { roughness: 0.06, metalness: 0.35 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(0.07, 0.05, 0.05, 'a', sx * (W / 2 - 0.05), 0, sz * (D / 2 - 0.05));
+      k.box(W, 0.83, D, 'a', 0, 0.05, 0);
+      // gaveta, porta do forno com visor, faixa do painel e puxador
+      k.box(W - 0.02, 0.15, 0.012, glass, 0, 0.07, zf + 0.006);
+      k.box(W - 0.02, 0.53, 0.012, glass, 0, 0.23, zf + 0.006);
+      k.box(0.5, 0.26, 0.003, k.mat('visor', { color: '#030304', roughness: 0.02, metalness: 0.5 }), 0, 0.32, zf + 0.013);
+      k.box(W - 0.02, 0.1, 0.012, glass, 0, 0.77, zf + 0.006);
+      xcyl(k, 0.011, W - 0.12, 'c', 0, 0.72, zf + 0.05);
+      for (const s of [-1, 1]) zcyl(k, 0.008, 0.045, 'c', s * (W / 2 - 0.08), 0.72, zf + 0.03);
+      // mesa de vidro
+      k.box(W, 0.012, D + 0.012, glass, 0, 0.88, 0.006);
+      // botões na frente da mesa
+      for (const x of [-0.3, -0.22, -0.06, 0.06, 0.22, 0.3]) { k.cyl(0.019, 0.019, 0.004, 'c', x, 0.892, zf - 0.04, 16); k.cyl(0.016, 0.017, 0.022, 'a', x, 0.896, zf - 0.04, 16); }
+      // bocas: 4 nos cantos e a tripla chama no meio
+      const burners = [[-0.22, -0.16, 0.045], [0.22, -0.16, 0.045], [-0.22, 0.08, 0.04], [0.22, 0.08, 0.04], [0, -0.04, 0.06]];
+      for (const [x, z, r] of burners) { k.cyl(r + 0.012, r + 0.012, 0.008, 'c', x, 0.892, z, 20); k.cyl(r * 0.75, r * 0.75, 0.014, 'black', x, 0.9, z, 20); }
+      // grades de ferro: esquerda, centro e direita
+      const grate = (x0, x1, z0, z1) => {
+        const y = 0.892, hb = 0.026, b = 0.012;
+        for (const z of [z0, z1]) k.box(x1 - x0, hb, b, 'black', (x0 + x1) / 2, y, z);
+        for (const x of [x0, x1]) k.box(b, hb, z1 - z0, 'black', x, y, (z0 + z1) / 2);
+        k.box(x1 - x0, hb, b, 'black', (x0 + x1) / 2, y, (z0 + z1) / 2);
+      };
+      grate(-0.36, -0.1, -0.27, 0.19); grate(-0.09, 0.09, -0.27, 0.19); grate(0.1, 0.36, -0.27, 0.19);
+      if (o.panelas) {
+        k.cyl(0.12, 0.11, 0.04, 'black', -0.22, 0.92, 0.08, 24); k.box(0.2, 0.015, 0.03, 'black', -0.42, 0.945, 0.12).rotation.y = 0.3;
+        k.cyl(0.09, 0.09, 0.12, 'chrome', -0.22, 0.92, -0.16, 24); k.cyl(0.092, 0.092, 0.01, 'chrome', -0.22, 1.04, -0.16, 24); k.sph(0.014, 'black', -0.22, 1.055, -0.16);
+        k.cyl(0.11, 0.09, 0.05, 'chrome', 0.22, 0.92, 0.08, 24);
+      }
+    },
+  },
+  {
+    id: 'mesabebedouro', name: 'Mesinha de madeira com bebedouro', cat: 'cozinha', w: 0.62, d: 0.42, h: 1.43,
+    colors: { a: '#7a4a28', b: '#f4f5f7', c: '#8dbbe8' }, slots: ['Madeira', 'Bebedouro', 'Galão'],
+    toggles: [{ key: 'sembebedouro', label: 'Sem o bebedouro (só a mesa)' }],
+    build(k, o = {}) {
+      const W = 0.62, D = 0.42, yt = 0.52;
+      k.rbox(W, 0.03, D, 0.006, 'a', 0, yt, 0);
+      for (const s of [-1, 1]) { k.box(W - 0.1, 0.05, 0.02, 'a', 0, yt - 0.05, s * (D / 2 - 0.04)); k.box(0.02, 0.05, D - 0.1, 'a', s * (W / 2 - 0.05), yt - 0.05, 0); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(0.05, yt, 0.06, 'a', sx * (W / 2 - 0.05), 0, sz * (D / 2 - 0.05));
+      for (const s of [-1, 1]) k.box(0.03, 0.04, D - 0.12, 'a', s * (W / 2 - 0.05), 0.08, 0);
+      k.box(W - 0.12, 0.07, 0.02, 'a', 0, 0.05, D / 2 - 0.05);
+      k.box(W - 0.12, 0.02, D - 0.14, 'a', 0, 0.1, 0);
+      if (o.sembebedouro) return;
+      // bebedouro de galão (refrigerado por compressor)
+      const y0 = yt + 0.03, zf = 0.16;
+      k.rbox(0.3, 0.47, 0.32, 0.02, 'b', 0, y0, 0);
+      k.box(0.26, 0.2, 0.004, k.mat('painel', { color: '#c9ced4', roughness: 0.4 }), 0, y0 + 0.1, zf + 0.001);
+      k.box(0.16, 0.035, 0.004, 'screen', 0, y0 + 0.39, zf + 0.002);
+      for (const [c, x] of [['#d9473f', -0.07], ['#d4d7db', 0], ['#d4d7db', 0.07]]) k.box(0.05, 0.02, 0.01, k.mat('bt' + c, { color: c }), x, y0 + 0.33, zf + 0.004);
+      k.box(0.22, 0.03, 0.08, 'b', 0, y0 + 0.03, zf);
+      for (const s of [-1, 1]) k.cyl(0.012, 0.012, 0.03, k.mat('torneira', { color: '#dfe3e8' }), s * 0.05, y0 + 0.16, zf - 0.01, 10);
+      k.cyl(0.07, 0.08, 0.03, 'b', 0, y0 + 0.47, 0, 20);
+      // galão de 20 L
+      const gal = k.mat('c', { transparent: true, opacity: 0.62, roughness: 0.08, depthWrite: false });
+      k.cyl(0.03, 0.03, 0.05, gal, 0, y0 + 0.48, 0, 14);
+      k.cone(0.135, 0.06, gal, 0, y0 + 0.53, 0, 28).rotation.x = Math.PI;
+      k.cyl(0.135, 0.135, 0.3, gal, 0, y0 + 0.53, 0, 28);
+      for (const y of [0.6, 0.7, 0.78]) k.torus(0.136, 0.006, gal, 0, y0 + y, 0).rotation.x = Math.PI / 2;
+      k.sph(0.135, gal, 0, y0 + 0.83, 0, 1, 0.25, 1);
+      k.box(0.08, 0.06, 0.004, 'white', 0.08, y0 + 0.72, 0.112).rotation.y = 0.55;
+    },
+  },
+  {
+    id: 'piagranito', name: 'Gabinete de pia com tampo de granito', cat: 'cozinha', w: 2.1, d: 0.6, h: 0.92, surface: true,
+    colors: { a: '#c8955c', b: '#ffffff', c: '#4a3b2c' }, slots: ['Madeira', 'Granito', 'Puxadores'], mats: { a: 'carvalho', b: 'granitomarrom' },
+    build(k) {
+      const D = 0.56, zf = D / 2 - 0.02, y0 = 0.1, yt = 0.86, t = 0.018;
+      const x0 = -1.05;
+      // pés de metal
+      for (const x of [x0 + 0.05, -0.55, 0.05, 0.58, 0.62, 0.98]) for (const sz of [-1, 1]) k.box(0.04, y0, 0.04, 'metal', x, 0, sz * (D / 2 - 0.08) - 0.02);
+      // perfil de puxador (cava escura no alto de cada frente)
+      const pull = (x, y, w) => { k.box(w - 0.02, 0.022, 0.02, 'c', x, y, zf + 0.012); k.box(w - 0.02, 0.006, 0.026, 'c', x, y + 0.022, zf + 0.013); };
+      const frontP = (x, ya, yb, w) => { k.box(w - 0.006, yb - ya - 0.006, 0.018, 'a', x, ya + 0.003, zf + 0.009); pull(x, yb - 0.045, w); };
+      // corpo dos módulos
+      for (const [a, b] of [[x0, -0.55], [-0.55, 0.03], [0.03, 0.6]]) k.box(b - a - 0.004, yt - y0, D - 0.02, 'a', (a + b) / 2, y0, -0.02);
+      // módulo 1: 3 gavetas · módulo 2: porta da cuba · módulo 3: 2 gavetões
+      const c1 = (x0 - 0.55) / 2, w1 = -0.55 - x0;
+      frontP(c1, y0 + 0.02, 0.36, w1); frontP(c1, 0.36, 0.6, w1); frontP(c1, 0.6, yt - 0.005, w1);
+      frontP((-0.55 + 0.03) / 2, y0 + 0.02, yt - 0.005, 0.58);
+      frontP((0.03 + 0.6) / 2, y0 + 0.02, 0.5, 0.57); frontP((0.03 + 0.6) / 2, 0.5, yt - 0.005, 0.57);
+      // módulo 4, mais baixo e separado: nicho aberto em cima, gaveta embaixo
+      const m4a = 0.6, m4b = 1.0, c4 = (m4a + m4b) / 2, w4 = m4b - m4a, y4 = 0.12, yt4 = 0.82;
+      for (const s of [-1, 1]) k.box(t, yt4 - y4, D - 0.04, 'a', c4 + s * (w4 / 2 - t / 2), y4, -0.03);
+      k.box(w4 - 2 * t, t, D - 0.04, 'a', c4, y4, -0.03); k.box(w4 - 2 * t, t, D - 0.04, 'a', c4, yt4 - t, -0.03);
+      k.box(w4 - 2 * t, yt4 - y4, 0.01, 'a', c4, y4, -D / 2 - 0.02);
+      k.box(w4 - 2 * t, t, D - 0.06, 'a', c4, 0.44, -0.03);
+      frontP(c4, y4 + 0.01, 0.44, w4);
+      // potes no nicho
+      const rice = k.mat('arroz', { color: '#efe8d8' });
+      for (const [x, r] of [[0.66, 0.05], [0.77, 0.05], [0.9, 0.045]]) { k.cyl(r, r, 0.14, 'glass', x, 0.46, -0.02, 16); k.cyl(r * 0.92, r * 0.92, 0.09, rice, x, 0.465, -0.02, 14); k.cyl(r + 0.004, r + 0.004, 0.025, 'white', x, 0.6, -0.02, 16); }
+      // tampo de granito com a ponta direita arredondada na frente
+      const top = 'b', th = 0.03, ty = yt + 0.005, TD = 0.6;
+      const xr = 0.79, R = TD / 2;
+      k.box(xr - (x0 - 0.02), th, TD, top, (xr + x0 - 0.02) / 2, ty, 0);
+      k.box(R, th, R, top, xr + R / 2, ty, -R / 2);
+      k.cyl(R, R, th, top, xr, ty, 0, 40);
+      k.box(xr - (x0 - 0.02), 0.035, 0.012, top, (xr + x0 - 0.02) / 2, ty - 0.035, TD / 2 - 0.006); // saia frontal
+      // cuba de inox
+      const sx = -0.28, sw = 0.52, sd = 0.36, sy = ty + th;
+      k.box(sw, 0.004, sd, 'chrome', sx, sy, -0.02);
+      k.box(sw - 0.04, 0.005, sd - 0.04, k.mat('cuba', { color: '#7d8186', roughness: 0.25, metalness: 0.9 }), sx, sy + 0.001, -0.02);
+      k.cyl(0.02, 0.02, 0.006, 'dark', sx, sy + 0.002, -0.02, 14);
+      // torneira de parede (branca)
+      const tw = k.mat('torneirab', { color: '#f2f2f0', roughness: 0.3 });
+      k.box(0.05, 0.08, 0.06, tw, sx, ty + 0.27, -TD / 2 + 0.03);
+      const spout = k.cyl(0.014, 0.012, 0.22, tw, sx, ty + 0.2, -TD / 2 + 0.12, 12); spout.rotation.x = 1.2;
+      k.cyl(0.016, 0.014, 0.06, tw, sx, ty + 0.17, -TD / 2 + 0.24, 12);
+    },
+  },
+  {
+    id: 'prateleirascozinha', name: 'Prateleiras de cozinha com nicho', cat: 'cozinha', w: 2.7, d: 0.25, h: 1.12, wall: true, elev: 1.35,
+    colors: { a: '#a8743f', b: '#d9dcdf', c: '#ffffff' }, slots: ['Madeira', 'Mãos-francesas', 'Louças'],
+    toggles: [{ key: 'loucas', label: 'Com louças e potes' }],
+    build(k, o = {}) {
+      const D = 0.25, zw = -D / 2, th = 0.022, chrome = k.mat('b', { metalness: 0.9, roughness: 0.2 });
+      const shelf = (xa, xb, y) => k.box(xb - xa, th, D, 'a', (xa + xb) / 2, y, 0);
+      // mão-francesa: chapa na parede + braço curvo
+      const bracket = (x, y) => {
+        k.box(0.02, 0.12, 0.006, chrome, x, y - 0.12, zw + 0.003);
+        const arm = k.torus(0.11, 0.006, chrome, x, y - 0.11, zw + 0.11, Math.PI / 2); arm.rotation.y = Math.PI / 2;
+        k.box(0.02, 0.006, 0.13, chrome, x, y - 0.006, zw + 0.065);
+      };
+      const yL = 0.22, yM = 0.62, yT = 1.08;
+      shelf(-1.35, 1.35, yT); for (const x of [-0.8, -0.13, 0.75]) bracket(x, yT);
+      shelf(-1.35, 0.5, yM); for (const x of [-0.8, -0.15]) bracket(x, yM);
+      shelf(-1.32, 0.08, yL); shelf(0.56, 1.28, yL); for (const x of [-1.0, -0.4, 0.75, 1.1]) bracket(x, yL);
+      // nicho trapezoidal pendurado entre as prateleiras de baixo
+      const bx0 = 0.1, bx1 = 0.54, bt = 0.022;
+      k.box(bx1 - bx0 + 0.04, bt, D, 'a', (bx0 + bx1) / 2 + 0.01, 0, 0); // fundo
+      k.box(bt, yM, D, 'a', bx0 - 0.005, 0, 0);
+      const ang = 0.12, hR = yM / Math.cos(ang);
+      const sideR = k.box(bt, hR, D, 'a', bx1 + 0.045 - Math.sin(ang) * hR / 2, (yM - hR) / 2 + 0.002, 0); sideR.rotation.z = ang; // topo inclinado para dentro (mais estreito em cima, como na foto)
+      k.box(bx1 - bx0 - 0.02, 0.03, 0.02, 'a', (bx0 + bx1) / 2, yM - 0.09, D / 2 - 0.01); // travessa da frente
+      k.box(bx1 - bx0, 0.022, 0.02, 'a', (bx0 + bx1) / 2, 0.035, D / 2 - 0.01); // borda baixa
+      if (o.loucas) {
+        const cup = k.mat('c', { roughness: 0.25 });
+        for (const x of [-1.25, -1.13, -0.98, -0.82, -0.6, -0.42, -0.15, -0.02]) k.cyl(0.04, 0.035, 0.08, cup, x, yM + th, 0, 16);
+        const bottle = k.mat('garrafa', { color: '#c0532c', transparent: true, opacity: 0.85 });
+        for (const x of [0.2, 0.3, 0.4]) k.cyl(0.022, 0.026, 0.3, bottle, x, yM + th, -0.02, 12);
+        const pot = k.mat('pote', { color: '#e9e2d6', transparent: true, opacity: 0.8 });
+        for (const x of [0.62, 0.8, 0.98, 1.15]) k.box(0.13, 0.1, 0.13, pot, x, yL + th, 0);
+        k.cyl(0.08, 0.06, 0.13, 'chrome', -1.1, yL + th, 0, 20);
+        k.box(0.36, 0.025, 0.24, k.mat('tabua', { color: '#c8975e' }), -0.72, yL + th, 0);
+        k.cyl(0.06, 0.06, 0.16, 'glass', 0.36, bt, 0, 16);
+      }
+    },
+  },
 ];
 
 export const ITEM_MAP = Object.fromEntries(ITEMS.map((d) => [d.id, d]));

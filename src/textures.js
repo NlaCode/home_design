@@ -509,6 +509,19 @@ export const TEX = {
       c.globalAlpha = 1;
     },
   },
+  granitomarrom: {
+    name: 'Granito marrom', kind: 'any', size: 0.8, color: '#ffffff', rough: 0.2,
+    draw(c, S, r) {
+      c.fillStyle = '#5a4535'; c.fillRect(0, 0, S, S);
+      const cols = ['#1a1411', '#2c211a', '#8d6a49', '#c9a77c', '#6e4c34', '#a6845f', '#3b2c22'];
+      for (let i = 0; i < 6000; i++) {
+        c.fillStyle = cols[Math.floor(r() * cols.length)]; c.globalAlpha = 0.55 + r() * 0.45;
+        const s = 1 + r() * 4, s2 = s * (0.6 + r() * 0.8);
+        wrapAt(S, r() * S, r() * S, 5, (cx, cy) => c.fillRect(cx, cy, s, s2));
+      }
+      c.globalAlpha = 1;
+    },
+  },
   nogueira: {
     name: 'Madeira nogueira', kind: 'any', size: 1.5, color: '#6d4a32', rough: 0.45,
     draw(c, S, r) { woodGrain(c, S, r, 205, 90, 70); },
