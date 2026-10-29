@@ -11,7 +11,7 @@ import { h, $, $$, toast, modal, confirmBox } from './dom.js';
 import { icon } from './icons.js';
 import { bus } from './bus.js';
 import { openPhotoModal, openPlanModal } from './photo.js';
-import { startWalk } from './walk.js';
+import { pickWalkStart, cancelWalkPick } from './walk.js';
 import { loadDemo } from './demo.js';
 import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, WALL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
 
@@ -180,7 +180,8 @@ export function changeLevel(d) {
 
 export function setMode(m) {
   if (m === 'photo') { openPhotoModal(); return; }
-  if (m === 'walk') { startWalk(); return; }
+  if (m === 'walk') { pickWalkStart(); return; }
+  cancelWalkPick();
   U.mode = m;
   document.body.dataset.mode = m;
   if (m === 'build') pickBuildTool(U.buildTool === 'stairs' ? 'select' : U.buildTool);

@@ -1,7 +1,7 @@
 // Modo Passear: caminhar pela casa em primeira pessoa
 import * as THREE from 'three';
 import { S } from './state.js';
-import { W, updateVisibility, updateCutaway, setPlanMode } from './world.js';
+import { W, updateVisibility, updateCutaway, setPlanMode, planePoint, ndcFromEvent } from './world.js';
 import { objectDef } from './objects.js';
 import { openingDef } from './build.js';
 import { floorY, LEVEL_H, pointSeg, wallLen, clamp } from './util.js';
@@ -11,17 +11,50 @@ import { bus } from './bus.js';
 const EYE = 1.62, R = 0.25;
 let st = null;
 
-export function startWalk() {
+// Antes de passear, o usuário clica no chão onde quer começar (botão direito e roda continuam mexendo a câmera).
+let picking = null;
+export function cancelWalkPick() { picking?.(); }
+export function pickWalkStart() {
+  if (W.walking || picking) return;
+  const hud = h('div', { id: 'walkhud' },
+    h('div', {}, h('b', {}, 'Passeio'), ' · clique no chão onde o passeio deve começar · Esc cancela'),
+    h('button', { class: 'btn', onclick: () => cancelWalkPick() }, 'Cancelar'));
+  document.body.appendChild(hud);
+  document.body.classList.add('walk-pick');
+  const onDown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // o clique não seleciona nem gira nada
+    const cam = W.planMode ? W.ortho : W.camera;
+    const p = planePoint(ndcFromEvent(e), floorY(S.level));
+    if (!p) return;
+    // olha na mesma direção em que a câmera olhava
+    const yaw = Math.atan2(cam.position.x - p.x, cam.position.z - p.z);
+    cancelWalkPick();
+    startWalk({ x: p.x, z: p.z, yaw: Math.hypot(cam.position.x - p.x, cam.position.z - p.z) > 0.3 ? yaw : undefined });
+  };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); cancelWalkPick(); } };
+  W.canvas.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('keydown', onKey, true);
+  picking = () => {
+    W.canvas.removeEventListener('pointerdown', onDown, true);
+    window.removeEventListener('keydown', onKey, true);
+    hud.remove(); document.body.classList.remove('walk-pick');
+    picking = null;
+  };
+}
+
+export function startWalk(at) {
   if (W.walking) return;
+  cancelWalkPick();
   if (W.planMode) setPlanMode(false);
   const c = W.controls;
   st = {
     saved: { pos: W.camera.position.clone(), target: c.target.clone(), fov: W.camera.fov },
-    pos: new THREE.Vector3(c.target.x, 0, c.target.z),
-    level: S.level, y: floorY(S.level), yaw: Math.atan2(W.camera.position.x - c.target.x, W.camera.position.z - c.target.z), pitch: 0,
+    pos: at ? new THREE.Vector3(at.x, 0, at.z) : new THREE.Vector3(c.target.x, 0, c.target.z),
+    level: S.level, y: floorY(S.level), yaw: at?.yaw ?? Math.atan2(W.camera.position.x - c.target.x, W.camera.position.z - c.target.z), pitch: 0,
     dragging: false,
   };
-  // o ponto de partida (para onde a câmera olhava) pode cair em cima de uma parede: procura o lugar livre mais perto
+  // o ponto de partida (clicado, ou para onde a câmera olhava) pode cair em cima de uma parede: procura o lugar livre mais perto
   if (blocked(st.pos.x, st.pos.z, st.level)) {
     search: for (let r = 0.15; r <= 3; r += 0.15) {
       for (let a = 0; a < 16; a++) {

@@ -179,3 +179,9 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
   - aberturas: as da corrente andam com ela, e as das vizinhas ficam no mesmo lugar do mundo (corrige `t` quando a ponta 1 escorrega);
   - recusa o passo (devolve `null`) se alguma parede ficar com menos de 20 cm ou uma abertura sair da parede.
 - Usa `beginLive`/`live`/`endLive`, então vira um único passo de desfazer. Pisos e móveis não são movidos.
+
+## 22. Passeio começa onde o usuário clica (versão 30)
+- Antes, o passeio começava no ponto para onde a câmera olhava, o que parecia aleatório.
+- Agora o botão Passear chama `pickWalkStart()` (`walk.js`): mostra um aviso ("clique no chão onde o passeio deve começar · Esc cancela"), põe o cursor em mira (`body.walk-pick`) e escuta o primeiro clique esquerdo no canvas em fase de captura, com `stopImmediatePropagation`, para não selecionar nada. O botão direito e a roda continuam mexendo a câmera enquanto se escolhe.
+- O ponto do chão (`planePoint` na altura do andar atual) vai para `startWalk({ x, z, yaw })`, olhando na mesma direção da câmera. Se cair numa parede, a busca do lugar livre mais perto continua valendo.
+- Trocar de modo (`setMode`) ou Esc cancela a escolha (`cancelWalkPick()`).

@@ -373,3 +373,4 @@ body.cam-grabbing #stage canvas { cursor: grabbing; }
 .stair-info .btn { margin-left: auto; }
 
 body.cam-looking, body.cam-looking canvas { cursor: none !important; }
+body.walk-pick canvas { cursor: crosshair; }
