@@ -13,7 +13,7 @@ import { bus } from './bus.js';
 import { openPhotoModal, openPlanModal } from './photo.js';
 import { startWalk } from './walk.js';
 import { loadDemo } from './demo.js';
-import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
+import { PALETTE, LEVEL_NAMES, MAX_LEVELS, LEVEL_H, WALL_H, BASE, fmtM, wallLen, downloadBlob, readFileAsDataURL, uid, deg, rad, clamp } from './util.js';
 
 const U = { mode: 'build', cat: 'sala', search: '', buildTool: 'select' };
 const OPEN_ICON = { porta: 'door', portadupla: 'doorClosed', portafrancesa: 'doorClosed', portaveneziana: 'door', portabalcao: 'doorClosed', portagaragem: 'garage', arco: 'room', redonda: 'circle' };
@@ -603,7 +603,7 @@ export function renderProps(sel) {
     const upd = (fn) => edit((d) => fn(d.levels[f.level].walls.find((x) => x.id === w.id)));
     p.append(head('Parede · ' + fmtM(wallLen(w)), 'wall'));
     const styles = [['parede', 'Parede'], ['vidro', 'Vidro'], ['cerca', 'Cerca'], ['guarda', 'Guarda-corpo']];
-    p.append(h('div', { class: 'seg small' }, ...styles.map(([v, s]) => h('button', { class: (w.style || 'parede') === v ? 'on' : '', onclick: () => { upd((x) => { x.style = v; if (v === 'cerca') x.h = 1.1; else if (v === 'guarda') x.h = 1.0; else if (x.h < 2 && v === 'vidro') x.h = LEVEL_H + BASE; }); renderProps(sel); } }, s))));
+    p.append(h('div', { class: 'seg small' }, ...styles.map(([v, s]) => h('button', { class: (w.style || 'parede') === v ? 'on' : '', onclick: () => { upd((x) => { x.style = v; if (v === 'cerca') x.h = 1.1; else if (v === 'guarda') x.h = 1.0; else if (x.h < 2 && v === 'vidro') x.h = WALL_H + BASE; }); renderProps(sel); } }, s))));
     p.append(h('div', { class: 'sub psec' }, 'Medidas'));
     p.append(measure('Comprimento', wallLen(w), 0.1, 40, (v) => upd((x) => {
       const L0 = wallLen(x) || 1, ux = (x.x2 - x.x1) / L0, uz = (x.z2 - x.z1) / L0;

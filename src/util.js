@@ -1,5 +1,6 @@
 // Constantes e utilidades compartilhadas
 export const LEVEL_H = 3.0;      // altura de cada andar (m)
+export const WALL_H = 2.5;       // altura visível padrão de parede nova (m)
 export const BASE = 0.12;        // altura da fundação / topo do piso térreo
 export const SLAB = 0.2;         // espessura da laje
 export const WALL_T = 0.15;      // espessura padrão de parede

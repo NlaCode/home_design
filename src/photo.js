@@ -6,7 +6,7 @@ import { h, $, modal, toast, busy, confirmBox } from './dom.js';
 import { ITEMS, ITEM_MAP } from './catalog.js';
 import { buildCustom } from './objects.js';
 import { bus } from './bus.js';
-import { uid, loadImage, readFileAsDataURL, clamp, BASE, LEVEL_H } from './util.js';
+import { uid, loadImage, readFileAsDataURL, clamp, BASE, LEVEL_H, WALL_H } from './util.js';
 import { toCanvas, removeBackgroundAuto, dominantColors, traceContour, heightMap, canvasToDataURL, centerSquare, aiRemoveBackground, aiDepth, hasAlpha, cloneCanvas, maskStats } from './imaging.js';
 import { aiModelObject, aiFloorPlan, aiAnalyzePhoto, aiBlocked, getProvider, setProvider, getActiveKey, setActiveKey } from './ai.js';
 import { TEX, invalidateTexture } from './textures.js';
@@ -646,7 +646,7 @@ export function applyPlan(plan) {
     for (const w of plan.walls) {
       const id = 'w' + uid();
       ids.push(id);
-      lev.walls.push({ id, x1: r5(w.x1 + ox), z1: r5(w.z1 + oz), x2: r5(w.x2 + ox), z2: r5(w.z2 + oz), h: LEVEL_H + BASE, t: 0.15, style: 'parede', a: { t: 'liso', c: '#f4efe6' }, b: { t: 'liso', c: '#f4efe6' }, openings: [] });
+      lev.walls.push({ id, x1: r5(w.x1 + ox), z1: r5(w.z1 + oz), x2: r5(w.x2 + ox), z2: r5(w.z2 + oz), h: WALL_H + BASE, t: 0.15, style: 'parede', a: { t: 'liso', c: '#f4efe6' }, b: { t: 'liso', c: '#f4efe6' }, openings: [] });
     }
     for (const o of plan.openings) {
       const w = lev.walls.find((x) => x.id === ids[o.wall]);

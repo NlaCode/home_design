@@ -427,7 +427,21 @@ export const ROOF_STYLES = {
   flat: 'Laje plana',
 };
 
-export function roofBaseY(r) { return floorY(r.level + 1) - (r.level + 1 === 0 ? 0 : 0); }
+// O telhado pousa no topo das paredes inteiras que ficam sob ele (paredes de 2,50 m → telhado a 2,50 m).
+// Sem paredes embaixo, fica na altura do andar de cima, como antes.
+export function roofBaseY(r) {
+  const x1 = Math.min(r.x1, r.x2) - 0.5, x2 = Math.max(r.x1, r.x2) + 0.5;
+  const z1 = Math.min(r.z1, r.z2) - 0.5, z2 = Math.max(r.z1, r.z2) + 0.5;
+  let top = 0;
+  for (const w of S.data.levels[r.level]?.walls || []) {
+    const h = w.h || LEVEL_H + BASE;
+    if ((w.style || 'parede') !== 'parede' || h < 2) continue;
+    const mx = (w.x1 + w.x2) / 2, mz = (w.z1 + w.z2) / 2;
+    if (mx < x1 || mx > x2 || mz < z1 || mz > z2) continue;
+    top = Math.max(top, h);
+  }
+  return top ? wallBaseY(r.level) + top : floorY(r.level + 1);
+}
 
 export function buildRoof(r, ghost = false) {
   const g = new THREE.Group();

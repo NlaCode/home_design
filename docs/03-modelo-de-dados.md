@@ -8,6 +8,7 @@ Tudo o que o usuário constrói vive em `S.data`, um objeto JSON. Salvar arquivo
 |---|---|---|
 | unidade | metro | Todas as coordenadas e medidas guardadas estão em metros. A interface mostra cm. |
 | `LEVEL_H` | 3,00 | Altura de piso a piso de cada andar |
+| `WALL_H` | 2,50 | Altura visível padrão de parede nova (inteira e de vidro); guardada como 2,62 |
 | `BASE` | 0,12 | Altura da base/fundação: o piso do térreo fica 12 cm acima do terreno |
 | `SLAB` | 0,20 | Espessura da laje entre andares |
 | `WALL_T` | 0,15 | Espessura padrão da parede |

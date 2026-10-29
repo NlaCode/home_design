@@ -8,7 +8,7 @@ import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.
 import { bus } from './bus.js';
 import { objectHitsWall } from './collide.js';
 import { toast } from './dom.js';
-import { floorY, LEVEL_H, BASE, SLAB, uid, snap, wallLen, wallDir, wallNormalA, fmtM, pointSeg, clamp, rad, deg } from './util.js';
+import { floorY, LEVEL_H, WALL_H, BASE, SLAB, uid, snap, wallLen, wallDir, wallNormalA, fmtM, pointSeg, clamp, rad, deg } from './util.js';
 
 export const T = {
   current: null,
@@ -157,15 +157,15 @@ export function addWallsSmart(d, L, segs, props) {
 // altura visível (acima do piso) <-> valor guardado na parede
 export function wallVisibleH(w) { const h = w.h || LEVEL_H + BASE; return (w.style || 'parede') === 'guarda' ? h : h - BASE; }
 export function heightToWallH(style, v) { return style === 'guarda' ? v : v + BASE; }
-export function defaultVisibleH(styleKey) { return { parede: 3, meia: 1.1, mureta: 0.6, vidro: 3, cerca: 0.98, guarda: 1 }[styleKey] ?? 3; }
+export function defaultVisibleH(styleKey) { return { parede: WALL_H, meia: 1.1, mureta: 0.6, vidro: WALL_H, cerca: 0.98, guarda: 1 }[styleKey] ?? 3; }
 
 export function wallProps() {
   const st = T.opts.wallStyle;
   const map = {
-    parede: { style: 'parede', h: LEVEL_H + BASE },
+    parede: { style: 'parede', h: WALL_H + BASE },
     meia: { style: 'parede', h: BASE + 1.1 },
     mureta: { style: 'parede', h: BASE + 0.6 },
-    vidro: { style: 'vidro', h: LEVEL_H + BASE },
+    vidro: { style: 'vidro', h: WALL_H + BASE },
     cerca: { style: 'cerca', h: 1.1 },
     guarda: { style: 'guarda', h: 1.0 },
   };

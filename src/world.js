@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { S } from './state.js';
 import { floorY, LEVEL_H, BASE, clamp, lerp, wallLen, fmtM } from './util.js';
-import { buildWall, buildFloors, buildRoof } from './build.js';
+import { buildWall, buildFloors, buildRoof, roofBaseY } from './build.js';
 import { ITEM_MAP } from './catalog.js';
 import { buildObject, objectDef } from './objects.js';
 import { getTexture } from './textures.js';
@@ -427,7 +427,7 @@ export function sync() {
   const seenR = new Set();
   for (const r of d.roofs) {
     seenR.add(r.id);
-    const hash = JSON.stringify(r);
+    const hash = JSON.stringify(r) + '@' + roofBaseY(r); // muda a altura das paredes → refaz o telhado
     const cur = W.roofs.get(r.id);
     if (cur && cur.hash === hash) continue;
     if (cur) disposeGroup(cur.group);
