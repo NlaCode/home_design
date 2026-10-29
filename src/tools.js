@@ -22,7 +22,6 @@ export const T = {
     roof: { style: 'hip', pitch: 30, o: 0.4, mat: { t: 'telha', c: '#b5532e' } },
     paint: { t: 'liso', c: '#a8c5da' },
     floorErase: false,
-    fine: false,
     wallLenCm: 0, // 0 = livre (arrastar); >0 = parede com comprimento exato
     wallHCm: 0, // 0 = altura padrão do estilo
     wallTCm: 15,
@@ -51,7 +50,7 @@ function showTip(e, text) {
   t.style.top = e.clientY + 14 + 'px';
 }
 
-const gridStep = (e) => (e?.altKey ? 0.05 : T.opts.fine ? 0.5 : 1);
+const gridStep = (e) => (e?.altKey ? 0.05 : W.gridStep || 1);
 function ground(e) { return planePoint(ndcFromEvent(e), floorY(S.level)); }
 
 function clearHelpers() {

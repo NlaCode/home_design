@@ -35,7 +35,9 @@ export const W = {
   lampLights: [],
   keys: new Set(),
   onFrame: [],
+  gridStep: 0.25, // tamanho do quadrado da grade (m); a escolha fica salva no navegador
 };
+try { const g = parseFloat(localStorage.getItem('casasim.grid')); if ([1, 0.5, 0.25, 0.1].includes(g)) W.gridStep = g; } catch { /* sem armazenamento */ }
 
 const tmpV = new THREE.Vector3();
 
@@ -249,16 +251,33 @@ export function buildLot() {
   rebuildGrid();
 }
 
+export function setGridStep(step) {
+  W.gridStep = step;
+  try { localStorage.setItem('casasim.grid', String(step)); } catch { /* sem armazenamento */ }
+  rebuildGrid();
+}
+
 export function rebuildGrid() {
   W.grid.clear();
   const { w, d } = S.data.lot;
-  const pts = [];
-  for (let x = -w / 2; x <= w / 2; x++) pts.push(x, 0, -d / 2, x, 0, d / 2);
-  for (let z = -d / 2; z <= d / 2; z++) pts.push(-w / 2, 0, z, w / 2, 0, z);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, depthWrite: false }));
-  W.grid.add(m);
+  // linhas de metro mais fortes; linhas finas no tamanho escolhido (50, 25 ou 10 cm)
+  const step = W.gridStep || 1, n = Math.round(1 / step);
+  const major = [], minor = [];
+  const lines = (len, other, horiz) => {
+    for (let i = 0; i <= Math.round(len / step); i++) {
+      const v = -len / 2 + i * step, arr = i % n === 0 ? major : minor;
+      if (horiz) arr.push(-other / 2, 0, v, other / 2, 0, v); else arr.push(v, 0, -other / 2, v, 0, other / 2);
+    }
+  };
+  lines(w, d, false); lines(d, w, true);
+  const add = (pts, opacity) => {
+    if (!pts.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    W.grid.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity, depthWrite: false })));
+  };
+  add(minor, step < 0.2 ? 0.08 : 0.12);
+  add(major, 0.3);
   W.grid.position.y = floorY(S.level) + 0.012;
 }
 

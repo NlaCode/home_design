@@ -17,6 +17,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 | 📷 **Criar com Foto** | Envie/arraste/cole uma foto → vira objeto 3D, quadro, tapete, textura ou móvel do catálogo com as cores da foto |
 | 🚶 **Passear** | Ande pela casa em primeira pessoa: W A S D andam e, como no modo Construir, segure o **botão direito** e mova o mouse para olhar |
 
+- **Grade mais fina:** nas ferramentas Parede, Cômodo e Piso, escolha o tamanho do quadrado da grade: **1 m, 50 cm, 25 cm (padrão) ou 10 cm**. Paredes, cômodos e pisos encaixam nesse tamanho, e as linhas de cada metro ficam mais fortes. A escolha fica salva. Segure **Alt** para não encaixar (passo de 5 cm).
 - **Medidas exatas:** nas ferramentas Parede e Cômodo, preencha *Comprimento* (ou *Largura × Profundidade*), *Altura* e *Espessura* em cm e clique no terreno. R gira a direção. Deixe em branco para desenhar arrastando.
 - **Editar medidas depois:** clique numa parede, porta, janela ou móvel. O painel mostra as medidas em cm (comprimento, altura, espessura, largura, profundidade, peitoril, altura do chão, rotação) para digitar.
 - **Portas, vãos e janelas sob medida:** escolha o tipo e preencha *Largura*, *Altura* (e *Peitoril*, nas janelas) antes de clicar na parede. O vão livre pode ir até o teto.

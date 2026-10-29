@@ -1,7 +1,7 @@
 // Interface: modos, barra de ferramentas, catálogo, painel de propriedades e menus
 import * as THREE from 'three';
 import { S, edit, undo, redo, replaceProject, newProject, exportProject, addAsset, findObj, findWall, findRoof, getLevel } from './state.js';
-import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn } from './world.js';
+import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn, setGridStep } from './world.js';
 import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan, rotateObject } from './tools.js';
 import { CATS, ITEMS, ITEM_MAP, stairPlan, stairIdealDepth } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
@@ -245,7 +245,7 @@ function renderPanel() {
     const styles = [['parede', 'Parede'], ['meia', 'Meia parede'], ['mureta', 'Mureta'], ['vidro', 'Vidro'], ['cerca', 'Cerca'], ['guarda', 'Guarda-corpo']];
     const row = h('div', { class: 'row wrap' },
       h('div', { class: 'seg' }, ...styles.map(([v, s]) => h('button', { class: T.opts.wallStyle === v ? 'on' : '', onclick: () => { T.opts.wallStyle = v; T.opts.wallHCm = 0; renderPanel(); } }, s))),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: T.opts.fine, onchange: (e) => (T.opts.fine = e.target.checked) }), 'grade fina (50 cm)'));
+      gridSeg());
     p.append(row);
     // medidas exatas
     const changed = () => bus.emit('tool-opts');
@@ -255,7 +255,7 @@ function renderPanel() {
       const dirs = [[0, '→'], [90, '↓'], [180, '←'], [270, '↑'], [45, '↘'], [135, '↙'], [225, '↖'], [315, '↗']];
       meas.append(
         cmField('Comprimento', T.opts.wallLenCm, (v) => { T.opts.wallLenCm = v; changed(); }, 'livre'),
-        T.opts.wallLenCm > 0 ? h('div', { class: 'field' }, h('span', {}, 'Direção (R gira)'), h('div', { class: 'seg small' }, ...dirs.map(([d, a]) => h('button', { class: T.opts.wallDir === d ? 'on' : '', title: d + '°', onclick: () => { T.opts.wallDir = d; changed(); } }, a)))) : null);
+        T.opts.wallLenCm > 0 ? h('div', { class: 'field' }, h('span', {}, 'Direção (R gira)'), h('div', { class: 'seg small' }, ...dirs.map(([d, a]) => h('button', { class: T.opts.wallDir === d ? 'on' : '', title: d + '°', onclick: () => { T.opts.wallDir = d; changed(); } }, a)))) : ''); // append(null) escreveria "null" na tela
     } else {
       meas.append(
         cmField('Largura', T.opts.roomWCm, (v) => { T.opts.roomWCm = v; changed(); }, 'livre'),
@@ -278,7 +278,7 @@ function renderPanel() {
     p.append(title('Piso', h('span', { class: 'muted' }, ' — arraste para cobrir uma área · Shift+clique preenche o cômodo inteiro. Também serve para calçadas e quintal.')),
       h('div', { class: 'row' }, h('div', { class: 'seg' },
         h('button', { class: !T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = false; renderPanel(); } }, 'Aplicar'),
-        h('button', { class: T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = true; renderPanel(); } }, 'Apagar'))),
+        h('button', { class: T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = true; renderPanel(); } }, 'Apagar')), gridSeg()),
       matPicker(['floor', 'any'], () => T.opts.floorSpec, (s) => { T.opts.floorSpec = s; T.opts.floorErase = false; renderPanel(); }));
   } else if (t === 'door' || t === 'window') {
     const kind = t === 'door' ? 'door' : 'window';
@@ -468,6 +468,16 @@ function colorRow(label, value, onPick) {
   const inp = h('input', { type: 'color', value: value || '#ffffff', onchange: (e) => { pushRecent(e.target.value); onPick(e.target.value); } });
   const quick = h('div', { class: 'quick' }, ...PALETTE.filter((_, i) => i % 3 === 0).map((c) => h('button', { class: 'pc mini', style: { background: c }, title: c.toUpperCase(), onclick: () => onPick(c) })));
   return h('div', { class: 'prop-color' }, h('div', { class: 'row' }, h('span', { class: 'plabel' }, label), inp), quick, hexField(value, onPick), recentRow(onPick, value));
+}
+
+// Tamanho do quadrado da grade (encaixe de paredes, cômodos e pisos). Alt continua livre (5 cm).
+const GRID_STEPS = [[1, '1 m'], [0.5, '50 cm'], [0.25, '25 cm'], [0.1, '10 cm']];
+function gridSeg() {
+  return h('div', { class: 'row', role: 'group', 'aria-label': 'Tamanho da grade' }, h('span', { class: 'muted' }, 'Grade'),
+    h('div', { class: 'seg' }, ...GRID_STEPS.map(([v, s]) => h('button', {
+      class: W.gridStep === v ? 'on' : '', 'aria-pressed': W.gridStep === v ? 'true' : 'false', title: `Encaixar a cada ${s}`,
+      onclick: () => { setGridStep(v); renderPanel(); },
+    }, s))));
 }
 
 // Faixa de materiais (texturas predefinidas) de uma peça do objeto: o.mats[slot]

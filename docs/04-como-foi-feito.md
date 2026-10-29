@@ -141,3 +141,11 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - `fogao.jpeg` → `fogao5preto` (76 × 64 × 92 cm): mesa de vidro preta, 5 bocas (tripla chama no meio), três grades de ferro, 6 botões, forno com visor e puxador de inox. Opção *Com panelas*.
 - `prateleiras_cozinhas.jpeg` → `prateleirascozinha` (270 cm, item de parede a 1,35 m): três prateleiras com mãos-francesas cromadas e o nicho trapezoidal pendurado. Opção *Com louças e potes*.
 - `mesa_bebedouro.jpeg` → `mesabebedouro`: mesinha de madeira com travessas e prateleira baixa, com bebedouro de galão em cima. Opção *Sem o bebedouro (só a mesa)*.
+
+## 16. Grade com quadrados menores (versão 24)
+
+- Pedido do usuário: quadrados da grade menores, para posicionar paredes com mais precisão.
+- A opção "grade fina (50 cm)" virou um seletor *Grade: 1 m · 50 cm · 25 cm · 10 cm* nos painéis de Parede, Cômodo e Piso. Padrão: 25 cm. Guardado em `W.gridStep` e no `localStorage` (`casasim.grid`); `setGridStep()` em `world.js` redesenha a grade.
+- `rebuildGrid()` desenha duas camadas: linhas de metro mais fortes (opacidade 0,3) e linhas finas no passo escolhido (0,12; 0,08 no de 10 cm), para não virar um borrão de longe.
+- `gridStep()` em `tools.js` usa `W.gridStep` (Alt continua 5 cm). Os pisos já aceitavam ladrilhos parciais (`floors.js`), então funcionam com qualquer passo.
+- Corrigido junto: aparecia um "null" ao lado do campo Comprimento da parede (o painel passava `null` para `append`).
