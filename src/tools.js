@@ -341,7 +341,7 @@ export function placementFor(e, o, off = { x: 0, z: 0 }) {
   const p = ground(e);
   if (!p) return null;
   if (def.span) return { ...fitSpan(p.x + off.x, p.z + off.z, o.rot || 0, L), y: 0, level: L };
-  const st = e.altKey ? 0.01 : 0.25;
+  const st = e.altKey ? 0.01 : Math.min(0.25, W.gridStep || 0.25); // grade escolhida, no máximo 25 cm
   let x = snap(p.x + off.x, st), z = snap(p.z + off.z, st);
   let y = 0;
   if (def.ceiling) y = LEVEL_H - SLAB - def.h * s[1];
@@ -353,7 +353,40 @@ export function placementFor(e, o, off = { x: 0, z: 0 }) {
       if (top > 0.03 && top < LEVEL_H - 0.3) { y = top; x = snap(h.point.x, st / 5); z = snap(h.point.z, st / 5); }
     }
   }
+  if (y === 0 && !e.altKey && !def.rug && !def.ceiling && !def.wall) ({ x, z } = hugWalls(x, z, o.rot || 0, (def.w * s[0]) / 2, (def.d * s[2]) / 2, L));
   return { x, z, y, level: L };
+}
+
+// Encosta o móvel na face da parede quando ele chega perto (até 30 cm), como no The Sims.
+// Funciona em canto também: depois da primeira parede, tenta uma perpendicular.
+const HUG = 0.3;
+export function hugWalls(x, z, rot, hw, hd, level) {
+  const walls = S.data.levels[level]?.walls || [];
+  const ax = { x: Math.cos(rot), z: -Math.sin(rot) }, az = { x: Math.sin(rot), z: Math.cos(rot) };
+  const cands = [];
+  for (const w of walls) {
+    const ex = w.x2 - w.x1, ez = w.z2 - w.z1, len = Math.hypot(ex, ez);
+    if (len < 0.05) continue;
+    const ux = ex / len, uz = ez / len, nx = -uz, nz = ux;
+    const cx = Math.abs(nx * ax.x + nz * ax.z), cz = Math.abs(nx * az.x + nz * az.z);
+    if (Math.max(cx, cz) < 0.996) continue; // só móvel alinhado com a parede
+    const across = cx * hw + cz * hd, along = cx * hd + cz * hw;
+    const sd = (x - w.x1) * nx + (z - w.z1) * nz;
+    const u = (x - w.x1) * ux + (z - w.z1) * uz;
+    if (u < -along + 0.05 || u > len + along - 0.05) continue; // precisa estar de frente para a parede
+    const want = across + (w.t || 0.15) / 2 + 0.002;
+    const gap = Math.abs(sd) - want;
+    if (gap > HUG || gap < -Math.min(HUG, across)) continue;
+    cands.push({ nx, nz, shift: (Math.sign(sd) || 1) * want - sd, g: Math.abs(gap) });
+  }
+  cands.sort((a, b) => a.g - b.g);
+  const used = [];
+  for (const c of cands) {
+    if (used.some((u) => Math.abs(u.nx * c.nx + u.nz * c.nz) > 0.1)) continue; // uma parede por direção
+    x += c.nx * c.shift; z += c.nz * c.shift; used.push(c);
+    if (used.length === 2) break;
+  }
+  return { x, z };
 }
 
 // Rede de deitar: procura duas paredes, uma de cada lado, na direção do comprimento (rot) e estica entre elas.

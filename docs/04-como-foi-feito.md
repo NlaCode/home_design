@@ -154,3 +154,9 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - Problema: descendo com W olhando para baixo, a câmera parava a 50 cm do piso, mas o ponto de mira continuava descendo para baixo do chão. A roda do mouse aproximava a câmera desse ponto e a levava para baixo do piso; aí a trava de altura zerava também o movimento para cima e nada a tirava de lá.
 - `keyboardCamera` agora só freia a **descida**; subir é sempre permitido.
 - Nova `keepAboveFloor()` (em `world.js`, roda a cada quadro depois do `controls.update()`): se a câmera estiver abaixo de piso + 50 cm, ergue câmera e mira juntas, sem mudar o ângulo.
+
+## 18. Móveis grudam na parede (versão 26)
+- Problema: os móveis encaixavam numa grade fixa de 25 cm medida a partir do eixo da parede. A face da parede fica a meia espessura (7,5 cm) desse eixo e o centro do móvel fica a meia profundidade da face, então quase nunca havia posição encostada.
+- `hugWalls()` em `tools.js`, chamada no fim de `placementFor()` (vale para colocar e para arrastar): para cada parede alinhada com o móvel (giro múltiplo de 90° em relação a ela) e de frente para ele, se a folga entre a face do móvel e a face da parede estiver entre −30 e +30 cm, o móvel é empurrado até ficar rente (2 mm de folga). Depois aceita uma segunda parede perpendicular, para encaixar em canto.
+- Não se aplica a tapetes, itens de parede/teto, objetos empilhados sobre outros nem com **Alt**.
+- O passo da grade dos móveis passou a seguir a grade escolhida (`W.gridStep`), limitado a 25 cm.
