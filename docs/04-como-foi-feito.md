@@ -149,3 +149,8 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - `rebuildGrid()` desenha duas camadas: linhas de metro mais fortes (opacidade 0,3) e linhas finas no passo escolhido (0,12; 0,08 no de 10 cm), para não virar um borrão de longe.
 - `gridStep()` em `tools.js` usa `W.gridStep` (Alt continua 5 cm). Os pisos já aceitavam ladrilhos parciais (`floors.js`), então funcionam com qualquer passo.
 - Corrigido junto: aparecia um "null" ao lado do campo Comprimento da parede (o painel passava `null` para `append`).
+
+## 17. Câmera não fica mais presa no chão (versão 25)
+- Problema: descendo com W olhando para baixo, a câmera parava a 50 cm do piso, mas o ponto de mira continuava descendo para baixo do chão. A roda do mouse aproximava a câmera desse ponto e a levava para baixo do piso; aí a trava de altura zerava também o movimento para cima e nada a tirava de lá.
+- `keyboardCamera` agora só freia a **descida**; subir é sempre permitido.
+- Nova `keepAboveFloor()` (em `world.js`, roda a cada quadro depois do `controls.update()`): se a câmera estiver abaixo de piso + 50 cm, ergue câmera e mira juntas, sem mudar o ângulo.

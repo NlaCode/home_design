@@ -173,6 +173,7 @@ export function initWorld(container) {
     W.onFrame.forEach((f) => f(dt));
     for (const r of W.objs.values()) if (r.spins) for (const sg of r.spins) sg.rotation[sg.userData.spin] += dt * (sg.userData.spinSpeed || 14);
     if (!W.walking) (W.planMode ? W.controlsO : W.controls).update();
+    keepAboveFloor();
     if ((lightT += dt) > 0.4) { lightT = 0; updateLights(); }
     if ((cutT += dt) > 0.1) { cutT = 0; updateCutaway(); }
     if (W.selection && W.selBox.visible) refreshSelBox();
@@ -635,6 +636,15 @@ export function pick(ndc, kinds, opts = {}) {
 }
 
 // ---------- Câmera ----------
+// A roda do mouse e o giro podem levar a câmera para baixo do piso (o ponto de mira fica sob o chão
+// quando se desce olhando para baixo). Ergue câmera e mira juntas até o limite, sem mudar o ângulo.
+function keepAboveFloor() {
+  if (W.walking || W.planMode) return;
+  const minY = floorY(S.level) + 0.5, cam = W.camera;
+  const dy = minY - cam.position.y;
+  if (dy > 1e-4) { cam.position.y += dy; W.controls.target.y += dy; }
+}
+
 function keyboardCamera(dt) {
   if (W.walking || !W.keys.size) return;
   const c = W.planMode ? W.controlsO : W.controls;
@@ -667,7 +677,8 @@ function keyboardCamera(dt) {
     if (!W.planMode) {
       // não atravessa o piso do andar atual
       const minY = floorY(S.level) + 0.5;
-      if (cam.position.y + mv.y < minY) mv.y = Math.min(0, minY - cam.position.y) || 0;
+      // só freia a descida; subir é sempre permitido (senão quem já está abaixo do limite fica preso)
+      if (mv.y < 0 && cam.position.y + mv.y < minY) mv.y = Math.min(0, minY - cam.position.y);
       const maxY = floorY(0) + 150; // nem sobe para o espaço
       if (cam.position.y + mv.y > maxY) mv.y = Math.max(0, maxY - cam.position.y);
     }
