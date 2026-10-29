@@ -170,3 +170,12 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - Problema: ao colocar ou arrastar um item de parede (`wall: true`: tomadas, interruptores, quadros, armários aéreos…), `placementFor()` usava sempre `o.y ?? def.elev`, então a altura ficava travada no padrão do catálogo; só dava para mudar pelo campo *Altura do chão*.
 - Agora a altura vem do ponto onde o cursor toca a parede: o centro do item fica no cursor, com passo de 5 cm (1 cm com Alt), limitado entre o piso e o topo da parede (`wallVisibleH`).
 - A dica da ferramenta de colocar avisa que itens de parede sobem e descem com o mouse.
+
+## 21. Arrastar parede levando as ligadas (versão 29)
+- Na ferramenta Selecionar, apertar sobre uma parede do andar atual guarda uma cópia das paredes do andar (`drag.kind = 'wall'`). Ao arrastar, a distância do mouse é projetada na normal da parede e encaixada em `gridStep(e)`.
+- `moveWallKeepingLinks(orig, id, ox, oz)` em `tools.js` recalcula a partir da cópia (sem acumular erro):
+  - junta numa "corrente" as paredes emendadas na mesma reta (uma parede comprida dividida num cruzamento) e move todas;
+  - em cada ponta da corrente, a ponta comum vai para o cruzamento da reta movida com a linha da vizinha, então a vizinha estica ou encolhe e continua reta; vizinha paralela só acompanha o deslocamento;
+  - aberturas: as da corrente andam com ela, e as das vizinhas ficam no mesmo lugar do mundo (corrige `t` quando a ponta 1 escorrega);
+  - recusa o passo (devolve `null`) se alguma parede ficar com menos de 20 cm ou uma abertura sair da parede.
+- Usa `beginLive`/`live`/`endLive`, então vira um único passo de desfazer. Pisos e móveis não são movidos.

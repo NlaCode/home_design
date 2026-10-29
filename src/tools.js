@@ -239,7 +239,7 @@ export function wallSideFacing(w, region) {
 const tools = {};
 
 tools.select = {
-  hint: 'Clique para selecionar · arraste para mover (Alt = posição livre) · R gira · Del apaga · Ctrl+D duplica',
+  hint: 'Clique para selecionar · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · R gira · Del apaga · Ctrl+D duplica',
   key(e) {
     if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e); return true; }
   },
@@ -260,7 +260,11 @@ tools.select = {
     } else if (ud.kind === 'opening') {
       sel = { kind: 'opening', id: ud.id, oid: ud.oid };
       this.drag = { kind: 'opening', wallId: ud.id, oid: ud.oid, moved: false };
-    } else if (ud.kind === 'wall') sel = { kind: 'wall', id: ud.id };
+    } else if (ud.kind === 'wall') {
+      sel = { kind: 'wall', id: ud.id };
+      const rec = W.walls.get(ud.id), gp = ground(e);
+      if (rec && rec.level === S.level && gp) this.drag = { kind: 'wall', id: ud.id, level: rec.level, start: gp, orig: JSON.parse(JSON.stringify(S.data.levels[rec.level].walls)), moved: false };
+    }
     else if (ud.kind === 'roof') sel = { kind: 'roof', id: ud.id };
     setSelection(sel);
     bus.emit('select', sel);
@@ -290,6 +294,18 @@ tools.select = {
       }
       if (pos) live((d) => { const oo = d.objects.find((x) => x.id === o.id); Object.assign(oo, pos); }, 'objects');
       sync();
+    } else if (this.drag.kind === 'wall') {
+      const p = ground(e);
+      if (!p) return;
+      const dr = this.drag, w0 = dr.orig.find((x) => x.id === dr.id);
+      const { nx, nz } = wallNormalA(w0);
+      const d = snap((p.x - dr.start.x) * nx + (p.z - dr.start.z) * nz, gridStep(e));
+      if (d === dr.lastD) return;
+      const walls = moveWallKeepingLinks(dr.orig, dr.id, nx * d, nz * d);
+      if (!walls) return; // alguma parede ficaria curta demais
+      dr.lastD = d;
+      live((dd) => { dd.levels[dr.level].walls = walls; });
+      sync();
     } else if (this.drag.kind === 'opening') {
       const rec = W.walls.get(this.drag.wallId);
       if (!rec) return;
@@ -313,6 +329,71 @@ tools.select = {
     this.drag = null;
   },
 };
+
+// Move a parede `id` por (ox, oz) mantendo as ligações. Paredes emendadas na mesma linha reta andam juntas
+// (uma parede comprida dividida num cruzamento continua reta). Nas pontas e cruzamentos, as vizinhas deslizam
+// a ponta comum ao longo da própria linha: esticam ou encolhem e continuam retas. Portas e janelas das vizinhas
+// ficam no mesmo lugar; as da parede movida andam com ela. Devolve null se algo ficar com menos de 20 cm.
+export function moveWallKeepingLinks(orig, id, ox, oz) {
+  const walls = JSON.parse(JSON.stringify(orig));
+  const w = walls.find((x) => x.id === id);
+  if (!w) return null;
+  const near = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz) < 0.02;
+  const cross = (ax, az, bx, bz) => ax * bz - az * bx;
+  const L0 = Math.hypot(w.x2 - w.x1, w.z2 - w.z1), ux = (w.x2 - w.x1) / L0, uz = (w.z2 - w.z1) / L0;
+  const onLine = (x, z) => Math.abs(cross(x - w.x1, z - w.z1, ux, uz)) < 0.02;
+  const ends = (o) => [[1, o.x1, o.z1], [2, o.x2, o.z2]];
+  // corrente de paredes na mesma reta, ligadas ponta com ponta
+  const chain = new Set([w]);
+  for (let grow = true; grow; ) {
+    grow = false;
+    for (const o of walls) {
+      if (chain.has(o) || !onLine(o.x1, o.z1) || !onLine(o.x2, o.z2)) continue;
+      if ([...chain].some((c) => ends(c).some(([, cx, cz]) => ends(o).some(([, qx, qz]) => near(cx, cz, qx, qz))))) { chain.add(o); grow = true; }
+    }
+  }
+  const px = w.x1 + ox, pz = w.z1 + oz; // um ponto da reta já movida
+  const meet = (qx, qz, vx, vz) => {
+    const den = cross(ux, uz, vx, vz);
+    if (Math.abs(den) < 0.15) return null; // quase paralela
+    const t = cross(qx - px, qz - pz, vx, vz) / den;
+    return { x: px + ux * t, z: pz + uz * t };
+  };
+  // cada ponta da corrente: para onde vai, e quem anda junto
+  const newPos = new Map(); // "parede|ponta" -> {x,z}
+  for (const c of chain) for (const [k, ex, ez] of ends(c)) {
+    const links = [];
+    for (const o of walls) if (!chain.has(o)) for (const [kk, qx, qz] of ends(o)) if (near(qx, qz, ex, ez)) links.push([o, kk]);
+    let target = null;
+    for (const [o] of links) if ((target = meet(o.x1, o.z1, o.x2 - o.x1, o.z2 - o.z1))) break;
+    target = target || { x: ex + ox, z: ez + oz };
+    newPos.set(c.id + '|' + k, target);
+    for (const [o, kk] of links) newPos.set(o.id + '|' + kk, target);
+  }
+  const r = (v) => Math.round(v * 1000) / 1000;
+  const touched = new Set();
+  for (const o of walls) {
+    const a = newPos.get(o.id + '|1'), b = newPos.get(o.id + '|2');
+    if (!a && !b) continue;
+    touched.add(o);
+    const L = Math.hypot(o.x2 - o.x1, o.z2 - o.z1) || 1, dx = (o.x2 - o.x1) / L, dz = (o.z2 - o.z1) / L;
+    if (a && o.openings?.length) {
+      // o quanto a ponta 1 escorregou ao longo da parede, descontando o deslocamento da própria parede
+      const ex = chain.has(o) ? ox : 0, ez = chain.has(o) ? oz : 0;
+      const sl = (a.x - o.x1 - ex) * dx + (a.z - o.z1 - ez) * dz;
+      for (const op of o.openings) op.t -= sl;
+    }
+    if (a) { o.x1 = a.x; o.z1 = a.z; }
+    if (b) { o.x2 = b.x; o.z2 = b.z; }
+  }
+  for (const o of touched) {
+    o.x1 = r(o.x1); o.z1 = r(o.z1); o.x2 = r(o.x2); o.z2 = r(o.z2);
+    const L = Math.hypot(o.x2 - o.x1, o.z2 - o.z1);
+    if (L < 0.2) return null;
+    for (const op of o.openings || []) { if (op.t - op.w / 2 < -0.01 || op.t + op.w / 2 > L + 0.01) return null; op.t = r(op.t); }
+  }
+  return walls;
+}
 
 // Calcula posição (x,z,y,rot) de um objeto sob o cursor: parede, teto, empilhado sobre outro, ou chão
 export function placementFor(e, o, off = { x: 0, z: 0 }) {
