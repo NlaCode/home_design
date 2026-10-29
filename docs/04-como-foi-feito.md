@@ -165,3 +165,8 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - Nova constante `WALL_H = 2.5` em `util.js`. Paredes inteiras e de vidro novas (ferramentas Parede/Cômodo, planta por foto, troca de estilo para vidro) usam `WALL_H + BASE` (2,62 guardado). `LEVEL_H` continua 3,00 (distância entre andares), então paredes antigas sem `h` e projetos já salvos não mudam.
 - `roofBaseY()` em `build.js`: o telhado pousa no topo da parede inteira mais alta que fica sob ele (com 2,50 m, a 2,50 m do piso); sem paredes embaixo, fica no andar de cima como antes. O hash do telhado em `world.js` inclui essa altura, para o telhado acompanhar quando a altura das paredes muda.
 - Com um andar de cima, sobram 50 cm entre o topo da parede de 2,50 m e a laje do andar seguinte (a laje continua a 3,00 m).
+
+## 20. Tomadas e itens de parede na altura do mouse (versão 28)
+- Problema: ao colocar ou arrastar um item de parede (`wall: true`: tomadas, interruptores, quadros, armários aéreos…), `placementFor()` usava sempre `o.y ?? def.elev`, então a altura ficava travada no padrão do catálogo; só dava para mudar pelo campo *Altura do chão*.
+- Agora a altura vem do ponto onde o cursor toca a parede: o centro do item fica no cursor, com passo de 5 cm (1 cm com Alt), limitado entre o piso e o topo da parede (`wallVisibleH`).
+- A dica da ferramenta de colocar avisa que itens de parede sobem e descem com o mouse.

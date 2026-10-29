@@ -335,7 +335,11 @@ export function placementFor(e, o, off = { x: 0, z: 0 }) {
       const len = ps.len, tt = snap(ps.t * len, stepT) / len;
       const cx = w.x1 + (w.x2 - w.x1) * tt, cz = w.z1 + (w.z2 - w.z1) * tt;
       const dd = (def.d * s[2]) / 2 + t + 0.005;
-      return { x: cx + n.x * dd, z: cz + n.z * dd, rot: Math.atan2(n.x, n.z), y: o.y ?? def.elev ?? 1.2, level: L };
+      // altura segue o mouse na parede (centro do item no cursor), de 5 em 5 cm; Alt = 1 cm
+      const ih = def.h * s[1], top = wallVisibleH(w) - ih;
+      const yStep = e.altKey ? 0.01 : 0.05;
+      const y = Math.round(clamp(snap(h.point.y - floorY(L) - ih / 2, yStep), 0, Math.max(0, top)) * 1000) / 1000;
+      return { x: cx + n.x * dd, z: cz + n.z * dd, rot: Math.atan2(n.x, n.z), y, level: L };
     }
   }
   const p = ground(e);
@@ -423,7 +427,7 @@ export function fitSpan(x, z, rot, level, tryOther = true) {
 }
 
 tools.place = {
-  hint: 'Clique para colocar · Shift mantém colocando · R gira · Alt = posição livre · Esc cancela',
+  hint: 'Clique para colocar · itens de parede sobem e descem com o mouse · Shift mantém colocando · R gira · Alt = posição livre · Esc cancela',
   start(opts) {
     clearHelpers();
     const def = objectDef(opts.type);

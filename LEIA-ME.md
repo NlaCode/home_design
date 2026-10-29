@@ -22,7 +22,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 - **Medidas exatas:** nas ferramentas Parede e Cômodo, preencha *Comprimento* (ou *Largura × Profundidade*), *Altura* e *Espessura* em cm e clique no terreno. R gira a direção. Deixe em branco para desenhar arrastando.
 - **Editar medidas depois:** clique numa parede, porta, janela ou móvel. O painel mostra as medidas em cm (comprimento, altura, espessura, largura, profundidade, peitoril, altura do chão, rotação) para digitar.
 - **Portas, vãos e janelas sob medida:** escolha o tipo e preencha *Largura*, *Altura* (e *Peitoril*, nas janelas) antes de clicar na parede. O vão livre pode ir até o teto.
-- **Tomadas e interruptores:** *Mobiliar → Elétrica*. Clique numa parede; a altura do chão já vem certa (30 cm, 110 cm ou 220 cm) e pode ser mudada no painel.
+- **Tomadas, interruptores e outros itens de parede:** *Mobiliar → Elétrica*. Ao colocar ou arrastar, o item sobe e desce junto com o mouse na parede, de 5 em 5 cm (com **Alt**, de 1 em 1 cm). Para uma altura exata, use *Altura do chão* no painel (alturas comuns: 30 cm, 110 cm, 220 cm).
 - **Cortinas:** *Mobiliar → Decoração* (blackout, voil, dupla e persiana rolô). Marque *Fechada* no painel para fechar.
 - **Rede de deitar:** *Mobiliar → Sala*. Coloque entre duas paredes e ela se estica sozinha até os ganchos; R troca para as outras duas paredes. Sem paredes perto, ela aparece num suporte.
 - **Material por parte do móvel:** selecione o móvel; embaixo de cada cor há amostras de material (madeira, mármore, granito, linho, veludo, bouclê…). *Liso* volta à cor pura.
