@@ -210,3 +210,9 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 ## 26. Largura do pano da rede (versão 34)
 - A rede (`hammock()` em `catalog.js`) tinha o pano fixo em 95 cm. Agora lê `o.wd` (limitado de 0,40 a 1,60 m; padrão 0,95).
 - No painel da rede, abaixo de *Altura dos ganchos*, há o campo *Largura do pano*. O contorno de seleção continua usando a medida do catálogo (`def.d`).
+
+## 27. Mover item com as setas (versão 35)
+- `tools.select.key()` intercepta as setas quando há um objeto selecionado e chama `nudgeObject(id, key, e)`. Como a ferramenta devolve `true`, `main.js` não põe a tecla em `W.keys` e a câmera não se mexe.
+- Passo: 5 cm; Shift 25 cm; Alt 1 cm (e sem checar paredes).
+- No chão, a direção vem da câmera (↑ = para longe dela, ← → = lados da tela), arredondada para o eixo X ou Z mais próximo. Itens de parede (`def.wall`): ↑ ↓ mudam `y` (entre 0 e o teto), ← → deslizam ao longo da parede, no sentido da tela.
+- Se o passo fizesse o móvel entrar numa parede, é recusado com aviso. A rede (`span`) se reajusta com `fitSpan()`. Cada toque é um passo de desfazer (`edit`).

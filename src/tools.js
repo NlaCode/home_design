@@ -88,6 +88,40 @@ function blockedAt(o, pos, e) {
   return !e?.altKey && objectHitsWall(o, pos);
 }
 
+/**
+ * Setas movem o objeto selecionado, de 5 em 5 cm (Shift: 25 cm · Alt: 1 cm, sem checar paredes).
+ * No chão, "para cima" é para longe da câmera (no eixo mais próximo). Itens de parede: ← → deslizam na parede, ↑ ↓ sobem e descem.
+ */
+export function nudgeObject(id, key, e) {
+  const o = findObj(id), def = objectDef(o);
+  if (!o || !def) return;
+  const step = e.altKey ? 0.01 : e.shiftKey ? 0.25 : 0.05;
+  const cam = W.planMode ? W.ortho : W.camera, tg = W.planMode ? W.controlsO.target : W.controls.target;
+  let fx = tg.x - cam.position.x, fz = tg.z - cam.position.z;
+  if (W.planMode || Math.hypot(fx, fz) < 1e-3) { fx = 0; fz = -1; }
+  const rx = -fz, rz = fx; // direita da tela
+  const pos = {};
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  if (def.wall) {
+    const ax = Math.cos(o.rot || 0), az = -Math.sin(o.rot || 0); // ao longo da parede
+    const sgn = Math.sign(ax * rx + az * rz) || 1;
+    if (key === 'ArrowUp' || key === 'ArrowDown') pos.y = r3(clamp((o.y || 0) + (key === 'ArrowUp' ? step : -step), 0, LEVEL_H - SLAB - def.h * (o.s?.[1] || 1)));
+    else { const d = (key === 'ArrowRight' ? step : -step) * sgn; pos.x = r3(o.x + ax * d); pos.z = r3(o.z + az * d); }
+  } else {
+    // eixo do mundo mais parecido com a direção da seta na tela
+    let dx = 0, dz = 0;
+    if (key === 'ArrowUp') { dx = fx; dz = fz; } else if (key === 'ArrowDown') { dx = -fx; dz = -fz; } else if (key === 'ArrowRight') { dx = rx; dz = rz; } else { dx = -rx; dz = -rz; }
+    if (Math.abs(dx) >= Math.abs(dz)) { pos.x = r3(o.x + Math.sign(dx) * step); } else { pos.z = r3(o.z + Math.sign(dz) * step); }
+  }
+  if (!e.altKey && !def.wall && objectHitsWall(o, pos) && !objectHitsWall(o, {})) { toast('Não dá para mover: encostaria na parede. Segure Alt para mover livre.'); return; }
+  edit((d) => {
+    const x = d.objects.find((q) => q.id === id);
+    Object.assign(x, pos);
+    if (def.span) Object.assign(x, fitSpan(x.x, x.z, x.rot || 0, x.level ?? 0, false));
+  });
+  bus.emit('select', W.selection);
+}
+
 /** Gira um objeto já colocado; recusa se ele passaria a invadir uma parede (a menos que já estivesse dentro). */
 export function rotateObject(id, delta, e) {
   const o = findObj(id);
@@ -239,8 +273,9 @@ export function wallSideFacing(w, region) {
 const tools = {};
 
 tools.select = {
-  hint: 'Clique para selecionar · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · R gira · Del apaga · Ctrl+D duplica',
+  hint: 'Clique para selecionar · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · setas movem o item (Shift 25 cm, Alt 1 cm) · R gira · Del apaga · Ctrl+D duplica',
   key(e) {
+    if (e.key.startsWith('Arrow') && W.selection?.kind === 'object') { nudgeObject(W.selection.id, e.key, e); return true; }
     if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { const sp = objectDef(findObj(W.selection.id))?.span; rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : sp ? Math.PI / 4 : Math.PI / 2, e); return true; }
   },
   down(e) {

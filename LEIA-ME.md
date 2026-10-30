@@ -35,6 +35,7 @@ Tudo é salvo automaticamente no navegador. Para guardar uma cópia: Menu ☰ �
 - **Câmera:** use o controle no canto inferior direito: ⟲ ⟳ giram 45° (segure para girar sem parar), ▲ ▼ inclinam, + − aproximam, ⌖ centraliza na casa. Arraste a bússola para girar e inclinar ao mesmo tempo (dois cliques voltam ao ângulo inicial).
   - Sem botão direito (touchpad): segure **Espaço** e arraste com o botão esquerdo, ou deslize dois dedos para os lados.
   - Teclado: **Q / E** giram, **Shift + setas** giram e inclinam, W A S D / setas andam, Z / X aproximam e afastam.
+- **Mover item com as setas:** com um item selecionado, as setas movem o item em vez da câmera: 5 cm por toque (**Shift** 25 cm, **Alt** 1 cm e sem checar paredes). No chão, ↑ afasta da câmera e ← → vão para os lados da tela. Em itens de parede (tomadas, quadros…), ↑ ↓ sobem e descem e ← → deslizam na parede. Esc tira a seleção e as setas voltam a mover a câmera.
   - **Estilo jogo (FPS):** segure o **botão direito** e mova o mouse para olhar em volta, sem sair do lugar; **W A S D** andam para onde você olha, inclusive na altura: olhando para baixo, o **W desce**; olhando para cima, o **W sobe** (o S faz o contrário) (**Shift** corre; a câmera para a 50 cm do piso). O botão esquerdo continua livre para construir. O botão de olho no controle da câmera troca o botão direito para o jeito antigo (girar em volta de um ponto).
   - Mouse: roda dá zoom, botão do meio (ou Shift + direito) move.
 - **Planta 2D:** botão 📐 mostra a vista de cima com as medidas.

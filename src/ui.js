@@ -775,7 +775,7 @@ export function showHelp() {
         h('h3', {}, '⌨️ Atalhos'),
         h('table', { class: 'keys' }, ...[
           ['Botão direito + mouse', 'olhar em volta (estilo jogo)'], ['Espaço + arrastar', 'girar em volta de um ponto'], ['Shift + setas', 'girar / inclinar câmera'], ['Botão do meio / Shift+direito', 'mover câmera'], ['Roda do mouse', 'zoom'],
-          ['W A S D / setas', 'andar para onde olha, subindo ou descendo (Shift corre)'], ['Q / E', 'girar câmera'], ['Page Up / Down', 'trocar de andar'],
+          ['W A S D / setas', 'andar para onde olha, subindo ou descendo (Shift corre)'], ['Setas com item selecionado', 'mover o item 5 cm (Shift 25 cm, Alt 1 cm)'], ['Q / E', 'girar câmera'], ['Page Up / Down', 'trocar de andar'],
           ['R / Shift+R', 'girar objeto 90° / 15°'], ['Del', 'apagar seleção'], ['Ctrl+D', 'duplicar'], ['Ctrl+Z / Ctrl+Y', 'desfazer / refazer'],
           ['Esc', 'cancelar / soltar'], ['V P C F O J T', 'ferramentas de construção'], ['1 2 3 4', 'Construir / Mobiliar / Pintar / Foto'], ['H', 'esta ajuda'],
         ].map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v)))))),
