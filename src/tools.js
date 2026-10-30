@@ -259,16 +259,11 @@ tools.select = {
       if (o && gp) this.drag = { kind: 'object', id: o.id, off: { x: o.x - gp.x, z: o.z - gp.z }, moved: false, checking: !objectHitsWall(o, {}) };
     } else if (ud.kind === 'opening') {
       sel = { kind: 'opening', id: ud.id, oid: ud.oid };
-      this.drag = { kind: 'opening', wallId: ud.id, oid: ud.oid, moved: false };
+      const rec = W.walls.get(ud.id), op = rec?.wall.openings?.find((x) => x.id === ud.oid);
+      this.drag = { kind: 'opening', wallId: ud.id, oid: ud.oid, moved: false, ndc, hitY: h.point.y, t0: op?.t };
     } else if (ud.kind === 'wall') {
       sel = { kind: 'wall', id: ud.id };
-      const rec = W.walls.get(ud.id), gp = ground(e);
-      if (rec && rec.level === S.level && gp) {
-        const orig = JSON.parse(JSON.stringify(S.data.levels[rec.level].walls));
-        // itens presos na parede (e na continuação reta dela) e móveis encostados andam junto
-        const objs = attachedToWalls(orig.filter((x) => wallChainIds(orig, ud.id).has(x.id)), rec.level).map((o) => ({ id: o.id, x: o.x, z: o.z }));
-        this.drag = { kind: 'wall', id: ud.id, level: rec.level, start: gp, orig, objs, moved: false };
-      }
+      this.drag = wallDrag(ud.id, ndc, h.point.y);
     }
     else if (ud.kind === 'roof') sel = { kind: 'roof', id: ud.id };
     setSelection(sel);
@@ -300,26 +295,43 @@ tools.select = {
       if (pos) live((d) => { const oo = d.objects.find((x) => x.id === o.id); Object.assign(oo, pos); }, 'objects');
       sync();
     } else if (this.drag.kind === 'wall') {
-      const p = ground(e);
+      // o arraste usa um plano na altura onde a parede foi clicada: funciona mesmo clicando acima do horizonte
+      const p = planePoint(ndcFromEvent(e), this.drag.planeY);
       if (!p) return;
       const dr = this.drag, w0 = dr.orig.find((x) => x.id === dr.id);
       const { nx, nz } = wallNormalA(w0);
       const d = snap((p.x - dr.start.x) * nx + (p.z - dr.start.z) * nz, gridStep(e));
       if (d === dr.lastD) return;
       const walls = moveWallKeepingLinks(dr.orig, dr.id, nx * d, nz * d);
-      if (!walls) return; // alguma parede ficaria curta demais
+      if (!walls) {
+        if (!dr.warned) { dr.warned = true; toast('Não dá para mover mais: ' + moveWallKeepingLinks.why + '.', 'warn'); }
+        return;
+      }
       dr.lastD = d;
       live((dd) => {
         dd.levels[dr.level].walls = walls;
         for (const m of dr.objs) { const oo = dd.objects.find((x) => x.id === m.id); if (oo) { oo.x = Math.round((m.x + nx * d) * 1000) / 1000; oo.z = Math.round((m.z + nz * d) * 1000) / 1000; } }
+        // redes presas na parede: se reajustam entre as paredes na nova posição
+        for (const m of dr.spans) { const oo = dd.objects.find((x) => x.id === m.id); if (oo) Object.assign(oo, fitSpan(m.x + (nx * d) / 2, m.z + (nz * d) / 2, m.rot, dr.level, false)); }
       });
       sync();
     } else if (this.drag.kind === 'opening') {
       const rec = W.walls.get(this.drag.wallId);
       if (!rec) return;
-      const p = ground(e);
+      const p = planePoint(ndcFromEvent(e), this.drag.hitY);
       if (!p) return;
       const w = rec.wall;
+      // puxar a porta/janela para longe da parede (mais de 30 cm) passa a arrastar a parede inteira
+      const { nx, nz } = wallNormalA(w);
+      const away = (p.x - w.x1) * nx + (p.z - w.z1) * nz;
+      if (rec.level === S.level && Math.abs(away) > 0.3) {
+        const dr0 = this.drag;
+        live((d) => { const op = d.levels[rec.level].walls.find((x) => x.id === w.id)?.openings.find((x) => x.id === dr0.oid); if (op && dr0.t0 != null) op.t = dr0.t0; });
+        sync();
+        this.drag = wallDrag(w.id, dr0.ndc, dr0.hitY);
+        if (this.drag) { this.drag.moved = true; const sel = { kind: 'wall', id: w.id }; setSelection(sel); bus.emit('select', sel); this.move(e); }
+        return;
+      }
       const ps = pointSeg(p.x, p.z, w.x1, w.z1, w.x2, w.z2);
       live((d) => {
         const ww = d.levels[rec.level].walls.find((x) => x.id === w.id);
@@ -337,6 +349,30 @@ tools.select = {
     this.drag = null;
   },
 };
+
+// Começa o arraste de uma parede: guarda as paredes do andar, os itens que vão junto e as redes presas nela.
+function wallDrag(id, ndc, planeY) {
+  const rec = W.walls.get(id);
+  if (!rec || rec.level !== S.level) return null;
+  const start = planePoint(ndc, planeY);
+  if (!start) return null;
+  const orig = JSON.parse(JSON.stringify(S.data.levels[rec.level].walls));
+  const chain = orig.filter((x) => wallChainIds(orig, id).has(x.id));
+  const objs = attachedToWalls(chain, rec.level).map((o) => ({ id: o.id, x: o.x, z: o.z }));
+  const spans = spansOnWalls(chain, rec.level).map((o) => ({ id: o.id, x: o.x, z: o.z, rot: o.rot || 0 }));
+  return { kind: 'wall', id, level: rec.level, start, planeY, orig, objs, spans, moved: false };
+}
+
+// Redes (itens com span) com um dos ganchos numa dessas paredes
+function spansOnWalls(walls, level) {
+  return S.data.objects.filter((o) => (o.level ?? 0) === level && objectDef(o)?.span && !o.free).filter((o) => {
+    const r = o.rot || 0, hx = Math.cos(r) * (o.len || 3) / 2, hz = -Math.sin(r) * (o.len || 3) / 2;
+    return [[o.x + hx, o.z + hz], [o.x - hx, o.z - hz]].some(([ex, ez]) => walls.some((w) => {
+      const ps = pointSeg(ex, ez, w.x1, w.z1, w.x2, w.z2);
+      return ps.t > -0.02 && ps.t < 1.02 && ps.d < (w.t || 0.15) / 2 + 0.35;
+    }));
+  });
+}
 
 // Ids da parede `id` e das paredes emendadas na mesma reta (ponta com ponta), que andam juntas no arraste.
 export function wallChainIds(walls, id) {
@@ -368,7 +404,7 @@ export function attachedToWalls(walls, level) {
   const out = new Set();
   for (const o of objs) {
     const f = foot(o);
-    if (!f.def || f.def.rug || f.def.ceiling || (o.y || 0) > 0.03 && !f.def.wall) continue;
+    if (!f.def || f.def.rug || f.def.ceiling || f.def.span || ((o.y || 0) > 0.03 && !f.def.wall)) continue;
     for (const w of walls) {
       const len = Math.hypot(w.x2 - w.x1, w.z2 - w.z1);
       if (len < 0.05) continue;
@@ -453,8 +489,15 @@ export function moveWallKeepingLinks(orig, id, ox, oz) {
   for (const o of touched) {
     o.x1 = r(o.x1); o.z1 = r(o.z1); o.x2 = r(o.x2); o.z2 = r(o.z2);
     const L = Math.hypot(o.x2 - o.x1, o.z2 - o.z1);
-    if (L < 0.2) return null;
-    for (const op of o.openings || []) { if (op.t - op.w / 2 < -0.01 || op.t + op.w / 2 > L + 0.01) return null; op.t = r(op.t); }
+    if (L < 0.2) { moveWallKeepingLinks.why = 'uma parede ligada ficaria com menos de 20 cm'; return null; }
+    for (const op of o.openings || []) {
+      if (op.t - op.w / 2 < -0.01 || op.t + op.w / 2 > L + 0.01) {
+        // porta/janela de parede vizinha que encurtou: escorrega para dentro, se ainda couber
+        if (chain.has(o) || L < op.w + 0.1) { moveWallKeepingLinks.why = 'uma porta ou janela não caberia mais na parede ligada'; return null; }
+        op.t = clamp(op.t, op.w / 2 + 0.05, L - op.w / 2 - 0.05);
+      }
+      op.t = r(op.t);
+    }
   }
   return walls;
 }

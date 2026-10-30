@@ -197,3 +197,12 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
   - objetos apoiados em cima (`y > 0`) cujo centro cai dentro da base de um móvel da lista.
   - Tapetes e itens de teto ficam no lugar.
 - As posições originais ficam em `drag.objs`; a cada passo do arraste, cada um recebe o mesmo deslocamento da parede (normal × distância), no mesmo `live()` das paredes. Um único Ctrl+Z desfaz tudo.
+
+## 25. Arraste de parede mais fácil (versão 33)
+- Problema relatado: uma parede quase toda ocupada por uma porta-balcão, com duas redes presas nela, não se deixava arrastar.
+- Causas e correções:
+  - **Clique na porta.** Clicar na porta pegava a abertura, cujo arraste só desliza ao longo da parede. Agora, se a porta ou janela for puxada mais de 30 cm para longe da parede, o arraste vira arraste da parede inteira (a porta volta para o lugar original e a seleção passa para a parede).
+  - **Recusa silenciosa.** Porta ou janela de uma parede vizinha que encurtava saía para fora, e o movimento era recusado sem aviso. Agora ela escorrega para dentro da vizinha (`clamp`); só recusa se não couber mais. Toda recusa mostra um aviso com o motivo (`moveWallKeepingLinks.why`).
+  - **Clique acima do horizonte.** O arraste usava o plano do chão, que não existe acima da linha do horizonte. Agora usa um plano horizontal na altura do ponto clicado (`drag.planeY`).
+  - **Redes presas.** Itens `span` com um gancho na parede (`spansOnWalls`) não andam junto: a cada passo, `fitSpan()` os reajusta no novo centro (metade do deslocamento). `attachedToWalls` ignora redes.
+- `wallDrag(id, ndc, planeY)` monta o estado do arraste e é usado tanto pelo clique na parede quanto pela troca a partir da porta.
