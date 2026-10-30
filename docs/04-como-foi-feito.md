@@ -206,3 +206,7 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
   - **Clique acima do horizonte.** O arraste usava o plano do chão, que não existe acima da linha do horizonte. Agora usa um plano horizontal na altura do ponto clicado (`drag.planeY`).
   - **Redes presas.** Itens `span` com um gancho na parede (`spansOnWalls`) não andam junto: a cada passo, `fitSpan()` os reajusta no novo centro (metade do deslocamento). `attachedToWalls` ignora redes.
 - `wallDrag(id, ndc, planeY)` monta o estado do arraste e é usado tanto pelo clique na parede quanto pela troca a partir da porta.
+
+## 26. Largura do pano da rede (versão 34)
+- A rede (`hammock()` em `catalog.js`) tinha o pano fixo em 95 cm. Agora lê `o.wd` (limitado de 0,40 a 1,60 m; padrão 0,95).
+- No painel da rede, abaixo de *Altura dos ganchos*, há o campo *Largura do pano*. O contorno de seleção continua usando a medida do catálogo (`def.d`).

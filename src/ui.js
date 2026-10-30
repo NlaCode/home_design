@@ -546,6 +546,7 @@ export function renderProps(sel) {
         p.append(h('div', { class: 'muted small' }, 'A rede se ajusta sozinha às paredes. Arraste para mudar de lugar; R troca para as outras duas paredes.'));
       }
       p.append(measure('Altura dos ganchos', o.hy || 1.75, 1.2, 2.6, (v) => upd((x) => { x.hy = v; })));
+      p.append(measure('Largura do pano', o.wd || 0.95, 0.4, 1.6, (v) => upd((x) => { x.wd = v; })));
       colorBlock();
       return;
     }

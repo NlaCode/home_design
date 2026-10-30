@@ -445,7 +445,8 @@ function rope(k, a, b, r, mat) {
   return m;
 }
 
-// o.len: distância entre os ganchos (de parede a parede) · o.hy: altura dos ganchos · o.free: com suporte de madeira
+// o.len: distância entre os ganchos (de parede a parede) · o.hy: altura dos ganchos · o.wd: largura do pano · o.free: com suporte de madeira
+const clampW = (v) => Math.min(1.6, Math.max(0.4, v));
 function hammock(k, o) {
   const L = o.len || 3.0;
   const hy = o.hy || 1.75;
@@ -453,7 +454,7 @@ function hammock(k, o) {
   const B = Math.max(0.8, L - 2 * ropeL); // comprimento do pano
   const yEnd = hy - Math.min(0.45, ropeL * 0.6);
   const sag = Math.max(0.05, Math.min(yEnd - 0.4, B * 0.28));
-  const Wd = 0.95;
+  const Wd = clampW(o.wd || 0.95); // largura do pano (o.wd), ajustável no painel
   // pano listrado: textura feita na hora com as cores escolhidas
   const cv = document.createElement('canvas');
   cv.width = 8; cv.height = 64;
