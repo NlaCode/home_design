@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { S, edit, undo, redo, replaceProject, newProject, exportProject, addAsset, findObj, findWall, findRoof, getLevel } from './state.js';
 import { W, setLightsOn, setRealista, sync, setSelection, setTime, updateVisibility, updateCutaway, setLevelCamera, setPlanMode, screenshot, rebuildGrid, focusOn, setGridStep } from './world.js';
-import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan, rotateObject } from './tools.js';
+import { T, setTool, autoRoof, deleteThing, defaultVisibleH, wallVisibleH, heightToWallH, openingSize, fitSpan, rotateObject, rotateGroup } from './tools.js';
 import { CATS, ITEMS, ITEM_MAP, stairPlan, stairIdealDepth } from './catalog.js';
 import { objectDef, buildObject, assetTexture } from './objects.js';
 import { OPENINGS, openingDef, ROOF_STYLES } from './build.js';
@@ -502,6 +502,22 @@ export function renderProps(sel) {
   if (!sel) { p.classList.remove('open'); return; }
   p.classList.add('open');
   const head = (title, ic) => h('div', { class: 'props-head' }, icon(ic, 18), h('b', {}, title), h('button', { class: 'icon-btn', title: 'Fechar (Esc)', 'aria-label': 'Fechar painel', onclick: () => { setSelection(null); renderProps(null); } }, icon('close', 18)));
+  if (sel.kind === 'group') {
+    // vários itens: agem como uma coisa só
+    const objs = sel.ids.map((id) => findObj(id)).filter(Boolean);
+    if (!objs.length) return renderProps(null);
+    p.append(head(`${objs.length} itens selecionados`, 'select'));
+    p.append(h('div', { class: 'muted small' }, 'Arraste qualquer um deles para mover o grupo inteiro. Setas movem 5 cm (Shift 25 cm). Shift + clique põe ou tira um item.'));
+    p.append(h('div', { class: 'row wrap' },
+      h('button', { class: 'btn', title: 'Girar o grupo 90° (R)', onclick: () => rotateGroup(sel.ids, Math.PI / 2) }, icon('rotR', 16), '90°'),
+      h('button', { class: 'btn', title: 'Girar o grupo 15° (Shift+R)', onclick: () => rotateGroup(sel.ids, Math.PI / 12) }, icon('rotR', 16), '15°'),
+      h('button', { class: 'btn', title: 'Duplicar o grupo (Ctrl+D)', onclick: () => duplicateSel() }, icon('copy', 16), 'Duplicar'),
+      h('button', { class: 'btn danger', title: 'Apagar o grupo (Del)', 'aria-label': 'Apagar o grupo (Del)', onclick: () => deleteThing(sel) }, icon('trash', 16))));
+    const names = {};
+    for (const o of objs) { const n = objectDef(o)?.name || o.type; names[n] = (names[n] || 0) + 1; }
+    p.append(h('ul', { class: 'group-list' }, ...Object.entries(names).map(([n, c]) => h('li', {}, c > 1 ? `${c} × ${n}` : n))));
+    return;
+  }
   if (sel.kind === 'object') {
     const o = findObj(sel.id);
     if (!o) return renderProps(null);
@@ -661,6 +677,13 @@ export function renderProps(sel) {
 
 export function duplicateSel() {
   const sel = W.selection;
+  if (sel?.kind === 'group') {
+    const copies = sel.ids.map((id) => findObj(id)).filter(Boolean).map((o) => { const n = JSON.parse(JSON.stringify(o)); n.id = 'o' + uid(); n.x += 0.5; n.z += 0.5; return n; });
+    edit((d) => d.objects.push(...copies));
+    setSelection({ kind: 'group', ids: copies.map((c) => c.id) });
+    renderProps(W.selection);
+    return;
+  }
   if (sel?.kind !== 'object') return;
   const o = findObj(sel.id);
   if (!o) return;
@@ -775,7 +798,7 @@ export function showHelp() {
         h('h3', {}, '⌨️ Atalhos'),
         h('table', { class: 'keys' }, ...[
           ['Botão direito + mouse', 'olhar em volta (estilo jogo)'], ['Espaço + arrastar', 'girar em volta de um ponto'], ['Shift + setas', 'girar / inclinar câmera'], ['Botão do meio / Shift+direito', 'mover câmera'], ['Roda do mouse', 'zoom'],
-          ['W A S D / setas', 'andar para onde olha, subindo ou descendo (Shift corre)'], ['Setas com item selecionado', 'mover o item 5 cm (Shift 25 cm, Alt 1 cm)'], ['Q / E', 'girar câmera'], ['Page Up / Down', 'trocar de andar'],
+          ['W A S D / setas', 'andar para onde olha, subindo ou descendo (Shift corre)'], ['Setas com item selecionado', 'mover o item 5 cm (Shift 25 cm, Alt 1 cm)'], ['Arrastar no vazio', 'selecionar vários itens (Shift soma)'], ['Q / E', 'girar câmera'], ['Page Up / Down', 'trocar de andar'],
           ['R / Shift+R', 'girar objeto 90° / 15°'], ['Del', 'apagar seleção'], ['Ctrl+D', 'duplicar'], ['Ctrl+Z / Ctrl+Y', 'desfazer / refazer'],
           ['Esc', 'cancelar / soltar'], ['V P C F O J T', 'ferramentas de construção'], ['1 2 3 4', 'Construir / Mobiliar / Pintar / Foto'], ['H', 'esta ajuda'],
         ].map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v)))))),

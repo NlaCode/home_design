@@ -374,3 +374,5 @@ body.cam-grabbing #stage canvas { cursor: grabbing; }
 
 body.cam-looking, body.cam-looking canvas { cursor: none !important; }
 body.walk-pick canvas { cursor: crosshair; }
+#marquee { position: fixed; z-index: 30; pointer-events: none; border: 1px solid var(--blue-2); background: color-mix(in srgb, var(--blue-2) 18%, transparent); border-radius: 2px; }
+.group-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }

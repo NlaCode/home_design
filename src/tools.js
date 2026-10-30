@@ -1,7 +1,7 @@
 // Ferramentas de construção e decoração (interação com o mouse)
 import * as THREE from 'three';
 import { S, edit, beginLive, live, endLive, getLevel, findObj } from './state.js';
-import { W, ndcFromEvent, planePoint, pick, sync, makeObjectRecord, setSelection } from './world.js';
+import { W, ndcFromEvent, planePoint, pick, sync, makeObjectRecord, setSelection, activeCamera } from './world.js';
 import { buildWall, buildRoof, openingDef } from './build.js';
 import { objectDef } from './objects.js';
 import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
@@ -273,9 +273,11 @@ export function wallSideFacing(w, region) {
 const tools = {};
 
 tools.select = {
-  hint: 'Clique para selecionar · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · setas movem o item (Shift 25 cm, Alt 1 cm) · R gira · Del apaga · Ctrl+D duplica',
+  hint: 'Clique para selecionar · arraste no vazio para selecionar uma área (Shift soma) · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · setas movem o item (Shift 25 cm, Alt 1 cm) · R gira · Del apaga · Ctrl+D duplica',
   key(e) {
     if (e.key.startsWith('Arrow') && W.selection?.kind === 'object') { nudgeObject(W.selection.id, e.key, e); return true; }
+    if (e.key.startsWith('Arrow') && W.selection?.kind === 'group') { nudgeGroup(W.selection.ids, e.key, e); return true; }
+    if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'group') { rotateGroup(W.selection.ids, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e); return true; }
     if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { const sp = objectDef(findObj(W.selection.id))?.span; rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : sp ? Math.PI / 4 : Math.PI / 2, e); return true; }
   },
   down(e) {
@@ -283,9 +285,29 @@ tools.select = {
     const h = pick(ndc, ['object', 'opening', 'wall', 'roof'], { level: undefined });
     this.downPt = { x: e.clientX, y: e.clientY };
     this.drag = null;
-    if (!h) { setSelection(null); bus.emit('select', null); return; }
+    this.marq = null;
+    if (!h) {
+      // clicar no vazio e arrastar desenha a área de seleção (Shift soma à seleção atual)
+      this.marq = { x0: e.clientX, y0: e.clientY, base: e.shiftKey ? selectedIds() : [] };
+      if (!e.shiftKey) { setSelection(null); bus.emit('select', null); }
+      return;
+    }
     const ud = h.ud;
     let sel;
+    if (ud.kind === 'object' && e.shiftKey) {
+      // Shift + clique põe ou tira o objeto do grupo
+      const ids = selectedIds(), i = ids.indexOf(ud.id);
+      if (i >= 0) ids.splice(i, 1); else ids.push(ud.id);
+      setSelection(ids.length ? { kind: 'group', ids } : null);
+      bus.emit('select', W.selection);
+      return;
+    }
+    if (ud.kind === 'object' && W.selection?.kind === 'group' && W.selection.ids.includes(ud.id)) {
+      // arrastar qualquer item do grupo leva o grupo inteiro
+      const gp = ground(e);
+      if (gp) this.drag = { kind: 'group', start: gp, moved: false, items: W.selection.ids.map((id) => findObj(id)).filter(Boolean).map((o) => ({ id: o.id, x: o.x, z: o.z, hit0: objectHitsWall(o, {}) })) };
+      return;
+    }
     if (ud.kind === 'object') {
       const o = findObj(ud.id);
       if (o && o.level !== S.level && !W.viewAll) { /* objeto de outro andar */ }
@@ -305,6 +327,17 @@ tools.select = {
     bus.emit('select', sel);
   },
   move(e) {
+    if (this.marq) {
+      if (!(e.buttons & 1)) { this.up(); return; }
+      const m = this.marq;
+      if (!m.div && Math.hypot(e.clientX - m.x0, e.clientY - m.y0) < 5) return;
+      if (!m.div) { m.div = document.createElement('div'); m.div.id = 'marquee'; document.body.appendChild(m.div); }
+      m.rect = { l: Math.min(m.x0, e.clientX), t: Math.min(m.y0, e.clientY), r: Math.max(m.x0, e.clientX), b: Math.max(m.y0, e.clientY) };
+      Object.assign(m.div.style, { left: m.rect.l + 'px', top: m.rect.t + 'px', width: m.rect.r - m.rect.l + 'px', height: m.rect.b - m.rect.t + 'px' });
+      const ids = [...new Set([...m.base, ...objectsInRect(m.rect)])];
+      setSelection(ids.length ? { kind: 'group', ids } : null);
+      return;
+    }
     if (!this.drag || !(e.buttons & 1)) {
       const h = pick(ndcFromEvent(e), ['object', 'opening', 'wall', 'roof']);
       W.canvas.style.cursor = h ? (h.ud.kind === 'object' ? 'grab' : 'pointer') : 'default';
@@ -328,6 +361,28 @@ tools.select = {
         }
       }
       if (pos) live((d) => { const oo = d.objects.find((x) => x.id === o.id); Object.assign(oo, pos); }, 'objects');
+      sync();
+    } else if (this.drag.kind === 'group') {
+      const p = ground(e);
+      if (!p) return;
+      const dr = this.drag, st = e.altKey ? 0.01 : Math.min(0.25, W.gridStep || 0.25);
+      let dx = snap(p.x - dr.start.x, st), dz = snap(p.z - dr.start.z, st);
+      if (dx === dr.lx && dz === dr.lz) return;
+      if (!e.altKey) {
+        // se algum móvel bateria numa parede no caminho, o grupo vai só até onde dá (para inteiro, encostado)
+        const fx = dr.lx || 0, fz = dr.lz || 0;
+        const n = Math.max(1, Math.round(Math.hypot(dx - fx, dz - fz) / st));
+        let ok = null;
+        for (let k = n; k >= 1 && !ok; k--) {
+          const cx = snap(fx + ((dx - fx) * k) / n, st), cz = snap(fz + ((dz - fz) * k) / n, st);
+          if (!groupHitsWall(dr.items, cx, cz, fx, fz)) ok = { cx, cz };
+        }
+        if (!ok) return;
+        dx = ok.cx; dz = ok.cz;
+        if (dx === dr.lx && dz === dr.lz) return;
+      }
+      dr.lx = dx; dr.lz = dz;
+      live((d) => moveItems(d, dr.items, dx, dz), 'objects');
       sync();
     } else if (this.drag.kind === 'wall') {
       // o arraste usa um plano na altura onde a parede foi clicada: funciona mesmo clicando acima do horizonte
@@ -380,10 +435,100 @@ tools.select = {
     }
   },
   up() {
+    if (this.marq) {
+      this.marq.div?.remove();
+      this.marq = null;
+      bus.emit('select', W.selection);
+      return;
+    }
     if (this.drag?.moved) { endLive(); bus.emit('select', W.selection); }
     this.drag = null;
   },
 };
+
+// ---------- Vários objetos ao mesmo tempo ----------
+const r3 = (v) => Math.round(v * 1000) / 1000;
+export function selectedIds() {
+  const s = W.selection;
+  return s?.kind === 'group' ? [...s.ids] : s?.kind === 'object' ? [s.id] : [];
+}
+
+// Objetos do andar atual cujo centro (na tela) cai dentro do retângulo
+function objectsInRect(rect) {
+  const cam = activeCamera(), rc = W.canvas.getBoundingClientRect();
+  const box = new THREE.Box3(), c = new THREE.Vector3(), out = [];
+  for (const o of S.data.objects) {
+    if ((o.level ?? 0) !== S.level) continue;
+    const rec = W.objs.get(o.id);
+    if (!rec?.group.visible) continue;
+    box.setFromObject(rec.group).getCenter(c);
+    c.project(cam);
+    if (c.z > 1) continue; // atrás da câmera
+    const x = rc.left + ((c.x + 1) / 2) * rc.width, y = rc.top + ((1 - c.y) / 2) * rc.height;
+    if (x >= rect.l && x <= rect.r && y >= rect.t && y <= rect.b) out.push(o.id);
+  }
+  return out;
+}
+
+// Algum móvel do grupo entraria numa parede indo de (fx, fz) até (dx, dz)? Confere o caminho a cada 10 cm,
+// para um arraste rápido não pular para o outro lado da parede.
+function groupHitsWall(items, dx, dz, fx = 0, fz = 0) {
+  const n = Math.max(1, Math.ceil(Math.hypot(dx - fx, dz - fz) / 0.1));
+  return items.some((it) => {
+    const o = findObj(it.id), def = objectDef(o);
+    if (!def || def.wall || def.span || it.hit0) return false;
+    for (let i = 1; i <= n; i++) if (objectHitsWall(o, { x: it.x + fx + ((dx - fx) * i) / n, z: it.z + fz + ((dz - fz) * i) / n })) return true;
+    return false;
+  });
+}
+
+function moveItems(d, items, dx, dz) {
+  for (const it of items) {
+    const o = d.objects.find((q) => q.id === it.id);
+    if (!o) continue;
+    o.x = r3(it.x + dx); o.z = r3(it.z + dz);
+    if (objectDef(o)?.span) Object.assign(o, fitSpan(o.x, o.z, o.rot || 0, o.level ?? 0, false));
+  }
+}
+
+// Direção no chão de uma seta, a partir da câmera, no eixo X ou Z mais próximo
+function arrowDelta(key, step) {
+  const cam = W.planMode ? W.ortho : W.camera, tg = W.planMode ? W.controlsO.target : W.controls.target;
+  let fx = tg.x - cam.position.x, fz = tg.z - cam.position.z;
+  if (W.planMode || Math.hypot(fx, fz) < 1e-3) { fx = 0; fz = -1; }
+  const rx = -fz, rz = fx;
+  let dx = 0, dz = 0;
+  if (key === 'ArrowUp') { dx = fx; dz = fz; } else if (key === 'ArrowDown') { dx = -fx; dz = -fz; } else if (key === 'ArrowRight') { dx = rx; dz = rz; } else { dx = -rx; dz = -rz; }
+  return Math.abs(dx) >= Math.abs(dz) ? { dx: Math.sign(dx) * step, dz: 0 } : { dx: 0, dz: Math.sign(dz) * step };
+}
+
+export function nudgeGroup(ids, key, e) {
+  const { dx, dz } = arrowDelta(key, e.altKey ? 0.01 : e.shiftKey ? 0.25 : 0.05);
+  const items = ids.map((id) => findObj(id)).filter(Boolean).map((o) => ({ id: o.id, x: o.x, z: o.z, hit0: objectHitsWall(o, {}) }));
+  if (!e.altKey && groupHitsWall(items, dx, dz)) { toast('Não dá para mover: algum móvel encostaria na parede. Segure Alt para mover livre.'); return; }
+  edit((d) => moveItems(d, items, dx, dz));
+  bus.emit('select', W.selection);
+}
+
+// Gira o grupo inteiro em volta do centro dele
+export function rotateGroup(ids, ang, e) {
+  const objs = ids.map((id) => findObj(id)).filter(Boolean);
+  if (!objs.length) return;
+  const cx = objs.reduce((a, o) => a + o.x, 0) / objs.length, cz = objs.reduce((a, o) => a + o.z, 0) / objs.length;
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const next = objs.map((o) => { const dx = o.x - cx, dz = o.z - cz; return { id: o.id, x: r3(cx + dx * c + dz * sn), z: r3(cz - dx * sn + dz * c), rot: (o.rot || 0) + ang }; });
+  if (!e?.altKey && next.some((n) => { const o = findObj(n.id), def = objectDef(o); return def && !def.wall && !def.span && !objectHitsWall(o, {}) && objectHitsWall(o, n); })) {
+    toast('Não dá para girar aqui: algum móvel encostaria na parede. Segure Alt para girar livre.'); return;
+  }
+  edit((d) => {
+    for (const n of next) {
+      const o = d.objects.find((q) => q.id === n.id);
+      Object.assign(o, { x: n.x, z: n.z, rot: n.rot });
+      if (objectDef(o)?.span) Object.assign(o, fitSpan(o.x, o.z, o.rot, o.level ?? 0, false));
+    }
+  });
+  bus.emit('select', W.selection);
+}
 
 // Começa o arraste de uma parede: guarda as paredes do andar, os itens que vão junto e as redes presas nela.
 function wallDrag(id, ndc, planeY) {
@@ -1063,6 +1208,12 @@ tools.erase = {
 
 export function deleteThing(sel) {
   if (!sel) return;
+  if (sel.kind === 'group') {
+    const ids = new Set(sel.ids);
+    edit((d) => { d.objects = d.objects.filter((o) => !ids.has(o.id)); });
+    setSelection(null); bus.emit('select', null);
+    return;
+  }
   edit((d) => {
     if (sel.kind === 'object') d.objects = d.objects.filter((o) => o.id !== sel.id);
     if (sel.kind === 'roof') d.roofs = d.roofs.filter((o) => o.id !== sel.id);

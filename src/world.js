@@ -177,6 +177,7 @@ export function initWorld(container) {
     if ((lightT += dt) > 0.4) { lightT = 0; updateLights(); }
     if ((cutT += dt) > 0.1) { cutT = 0; updateCutaway(); }
     if (W.selection && W.selBox.visible) refreshSelBox();
+    if (W.selection?.kind === 'group') syncGroupBoxes();
     renderFrame();
     updateLabels();
     requestAnimationFrame(loop);
@@ -561,10 +562,26 @@ export function findGroup(sel) {
 }
 
 let tintMats = [];
+// Seleção de vários objetos ({ kind: 'group', ids }): um contorno verde em cada um
+let groupBoxes = [];
+function syncGroupBoxes() {
+  const ids = W.selection?.kind === 'group' ? W.selection.ids.filter((id) => W.objs.has(id)) : [];
+  while (groupBoxes.length > ids.length) W.scene.remove(groupBoxes.pop());
+  while (groupBoxes.length < ids.length) {
+    const b = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#7CFC00'));
+    b.material.depthTest = false; b.renderOrder = 10;
+    W.scene.add(b); groupBoxes.push(b);
+  }
+  ids.forEach((id, i) => groupBoxes[i].box.setFromObject(W.objs.get(id).group));
+}
+
 export function setSelection(sel) {
   tintMats.forEach((m) => { if (m.emissive) m.emissive.set('#000000'); });
   tintMats = [];
+  if (sel?.kind === 'group' && sel.ids.length === 1) sel = { kind: 'object', id: sel.ids[0] };
   W.selection = sel;
+  syncGroupBoxes();
+  if (sel?.kind === 'group') { W.selBox.visible = false; return; }
   const g = findGroup(sel);
   if (!g) { W.selBox.visible = false; return; }
   W.selBox.visible = true;

@@ -216,3 +216,13 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - Passo: 5 cm; Shift 25 cm; Alt 1 cm (e sem checar paredes).
 - No chão, a direção vem da câmera (↑ = para longe dela, ← → = lados da tela), arredondada para o eixo X ou Z mais próximo. Itens de parede (`def.wall`): ↑ ↓ mudam `y` (entre 0 e o teto), ← → deslizam ao longo da parede, no sentido da tela.
 - Se o passo fizesse o móvel entrar numa parede, é recusado com aviso. A rede (`span`) se reajusta com `fitSpan()`. Cada toque é um passo de desfazer (`edit`).
+
+## 28. Seleção por área e grupo de itens (versão 36)
+- Nova seleção `{ kind: 'group', ids }`. `setSelection()` (`world.js`) troca um grupo de um item só por `{ kind: 'object' }`; para grupos esconde o `selBox` e desenha um `Box3Helper` verde por item (`syncGroupBoxes`, atualizado a cada quadro).
+- Ferramenta Selecionar (`tools.js`):
+  - **Área de seleção.** Apertar no vazio (nada pegável: chão e grama não são) inicia `this.marq`. O retângulo é uma `div#marquee`, e a cada movimento `objectsInRect()` projeta na tela o centro da caixa de cada objeto visível do andar atual. Shift soma à seleção anterior.
+  - **Shift + clique** num objeto põe ou tira esse objeto do grupo.
+  - **Arraste do grupo.** Apertar num item do grupo começa `drag.kind = 'group'`, que guarda as posições originais. O deslocamento é encaixado na grade (no máximo 25 cm; Alt = 1 cm). `groupHitsWall()` confere o caminho a cada 10 cm, para não pular parede num arraste rápido; se bater, o grupo vai até a última posição livre. Redes são reajustadas com `fitSpan()`.
+  - **Teclado.** Setas usam `nudgeGroup()` (mesmo eixo da câmera de `arrowDelta()`); R / Shift+R usam `rotateGroup()`, que gira posições e `rot` em volta do centro do grupo e recusa se algum móvel entrar na parede.
+- `deleteThing()` apaga o grupo; `duplicateSel()` (`ui.js`) duplica o grupo deslocado 50 cm e seleciona as cópias. O painel do grupo mostra a quantidade, os botões 90°, 15°, Duplicar e Apagar, e a lista das peças.
+- Observação de teste: no navegador embutido, a captura de tela e as coordenadas de clique às vezes ficam em escalas diferentes (cliques chegam 1,28× maiores). Para testes de arraste exatos, use eventos sintéticos com `clientX/Y` calculados por projeção.
