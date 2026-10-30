@@ -47,6 +47,19 @@ export function floorAddRect(lev, x0, z0, x1, z1, spec) {
   }
 }
 
+// tira o piso do retângulo (em metros), recortando os ladrilhos das bordas
+export function floorRemoveRect(lev, x0, z0, x1, z1) {
+  for (let i = Math.floor(x0 + EPS); i < x1 - EPS; i++) {
+    for (let j = Math.floor(z0 + EPS); j < z1 - EPS; j++) {
+      const key = i + ',' + j;
+      if (!lev.floors[key]) continue;
+      const r = [Math.max(0, x0 - i), Math.max(0, z0 - j), Math.min(1, x1 - i), Math.min(1, z1 - j)];
+      if (isFull(r)) { delete lev.floors[key]; continue; }
+      store(lev, key, floorParts(lev.floors[key]).flatMap((p) => subtract(p.r, r).map((rr) => ({ ...p, r: rr }))));
+    }
+  }
+}
+
 // troca o material de um ladrilho inteiro, mantendo o formato (pedaços)
 export function floorRepaint(lev, key, spec) {
   const f = lev.floors[key];

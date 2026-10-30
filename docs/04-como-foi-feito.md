@@ -226,3 +226,9 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
   - **Teclado.** Setas usam `nudgeGroup()` (mesmo eixo da câmera de `arrowDelta()`); R / Shift+R usam `rotateGroup()`, que gira posições e `rot` em volta do centro do grupo e recusa se algum móvel entrar na parede.
 - `deleteThing()` apaga o grupo; `duplicateSel()` (`ui.js`) duplica o grupo deslocado 50 cm e seleciona as cópias. O painel do grupo mostra a quantidade, os botões 90°, 15°, Duplicar e Apagar, e a lista das peças.
 - Observação de teste: no navegador embutido, a captura de tela e as coordenadas de clique às vezes ficam em escalas diferentes (cliques chegam 1,28× maiores). Para testes de arraste exatos, use eventos sintéticos com `clientX/Y` calculados por projeção.
+
+## 29. Piso com pincel (versão 37)
+- `tools.floor` ganhou `T.opts.floorMode`: `'pincel'` (padrão) ou `'retangulo'`, escolhido no painel.
+- **Pincel.** Ao apertar, `beginLive()`; cada movimento com o botão apertado chama `paintSeg(último, atual)`, que amostra o caminho a cada meia célula (para não pular nenhuma num movimento rápido) e pinta as células novas com `floorAddRect()` dentro de `live()`. O tamanho da célula é `W.gridStep` (1 m a 10 cm). Um `Set` guarda as células já pintadas na pincelada. Ao soltar, `endLive()`: a pincelada inteira é um passo de desfazer.
+- **Apagar** usa a nova `floorRemoveRect()` (`floors.js`), que recorta o retângulo dos pedaços de cada ladrilho (`subtract`) e apaga o ladrilho se ficar vazio.
+- **Retângulo** agora também usa a grade (antes era sempre 1 m) e `floorAddRect` / `floorRemoveRect`, então aceita ladrilhos parciais. **Shift+clique** continua preenchendo o cômodo (`roomRegion`).

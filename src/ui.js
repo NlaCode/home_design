@@ -276,7 +276,13 @@ function renderPanel() {
     if (t === 'room') cols.append(h('div', {}, h('div', { class: 'sub' }, 'Piso do cômodo'), matPicker(['floor', 'any'], () => T.opts.roomFloor, (s) => { T.opts.roomFloor = s; renderPanel(); })));
     p.append(cols);
   } else if (t === 'floor') {
-    p.append(title('Piso', h('span', { class: 'muted' }, ' — arraste para cobrir uma área · Shift+clique preenche o cômodo inteiro. Também serve para calçadas e quintal.')),
+    const brush = T.opts.floorMode !== 'retangulo';
+    p.append(title('Piso', h('span', { class: 'muted' }, brush
+      ? ' — segure o botão e passe o mouse para colocar piso, em quadradinhos do tamanho da grade · Shift+clique preenche o cômodo inteiro. Também serve para calçadas e quintal.'
+      : ' — arraste para cobrir uma área · Shift+clique preenche o cômodo inteiro. Também serve para calçadas e quintal.')),
+      h('div', { class: 'row' }, h('div', { class: 'seg' },
+        h('button', { class: brush ? 'on' : '', title: 'Pinta por onde o mouse passa (botão apertado)', onclick: () => { T.opts.floorMode = 'pincel'; renderPanel(); } }, 'Pincel'),
+        h('button', { class: !brush ? 'on' : '', title: 'Arraste para cobrir um retângulo', onclick: () => { T.opts.floorMode = 'retangulo'; renderPanel(); } }, 'Retângulo'))),
       h('div', { class: 'row' }, h('div', { class: 'seg' },
         h('button', { class: !T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = false; renderPanel(); } }, 'Aplicar'),
         h('button', { class: T.opts.floorErase ? 'on' : '', onclick: () => { T.opts.floorErase = true; renderPanel(); } }, 'Apagar')), gridSeg()),

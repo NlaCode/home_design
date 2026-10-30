@@ -4,7 +4,7 @@ import { S, edit, beginLive, live, endLive, getLevel, findObj } from './state.js
 import { W, ndcFromEvent, planePoint, pick, sync, makeObjectRecord, setSelection, activeCamera } from './world.js';
 import { buildWall, buildRoof, openingDef } from './build.js';
 import { objectDef } from './objects.js';
-import { floorAddRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
+import { floorAddRect, floorRemoveRect, floorRepaint, floorPaintAt, floorSpecAt } from './floors.js';
 import { bus } from './bus.js';
 import { objectHitsWall } from './collide.js';
 import { toast } from './dom.js';
@@ -22,6 +22,7 @@ export const T = {
     roof: { style: 'hip', pitch: 30, o: 0.4, mat: { t: 'telha', c: '#b5532e' } },
     paint: { t: 'liso', c: '#a8c5da' },
     floorErase: false,
+    floorMode: 'pincel', // 'pincel' (passar o mouse) ou 'retangulo'
     wallLenCm: 0, // 0 = livre (arrastar); >0 = parede com comprimento exato
     wallHCm: 0, // 0 = altura padrão do estilo
     wallTCm: 15,
@@ -1015,49 +1016,96 @@ tools.room = {
   end() { clearHelpers(); },
 };
 
+// Piso: Pincel (padrão) pinta quadradinhos do tamanho da grade por onde o mouse passa com o botão apertado;
+// Retângulo cobre a área arrastada. Os dois usam ladrilhos parciais (floors.js), então chegam perto de paredes
+// em diagonal. Shift+clique preenche o cômodo inteiro.
+const floorCell = () => Math.min(1, W.gridStep || 0.25);
+const r4 = (v) => Math.round(v * 10000) / 10000;
+const cellOf = (p, c) => ({ x0: r4(Math.floor(p.x / c + 1e-6) * c), z0: r4(Math.floor(p.z / c + 1e-6) * c) });
+
 tools.floor = {
-  hint: 'Arraste para aplicar piso · Shift+clique preenche o cômodo inteiro',
+  hint: 'Pincel: segure o botão e passe o mouse para colocar piso · Retângulo: arraste uma área · Shift+clique preenche o cômodo inteiro',
   down(e) {
     const p = ground(e); if (!p) return;
-    this.a = { x: Math.floor(p.x), z: Math.floor(p.z) };
+    clearHelpers();
+    if (e.shiftKey) { this.fillRoom(p); return; }
+    if (T.opts.floorMode !== 'retangulo') {
+      this.brush = { last: p, done: new Set() };
+      beginLive();
+      this.paintSeg(p, p);
+      return;
+    }
+    const c = floorCell();
+    this.a = cellOf(p, c);
     this.b = { ...this.a };
-    this.shift = e.shiftKey;
     this.drawPrev();
   },
   move(e) {
     const p = ground(e); if (!p) return;
+    const c = floorCell();
+    if (this.brush && e.buttons & 1) { this.paintSeg(this.brush.last, p); this.brush.last = p; }
     if (!this.a || !(e.buttons & 1)) {
+      const k = cellOf(p, c);
       clearHelpers();
-      W.helpers.add(rectMesh({ x0: Math.floor(p.x), x1: Math.floor(p.x) + 1, z0: Math.floor(p.z), z1: Math.floor(p.z) + 1 }, T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03));
+      W.helpers.add(rectMesh({ x0: k.x0, x1: k.x0 + c, z0: k.z0, z1: k.z0 + c }, T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03));
       return;
     }
-    this.b = { x: Math.floor(p.x), z: Math.floor(p.z) };
+    this.b = cellOf(p, c);
     this.drawPrev();
     const r = this.rect();
-    showTip(e, `${r.x1 - r.x0} × ${r.z1 - r.z0} m`);
+    showTip(e, `${fmtM(r.x1 - r.x0)} × ${fmtM(r.z1 - r.z0)}`);
   },
-  rect() { const r = rectFrom(this.a, this.b); return { x0: r.x0, x1: r.x1 + 1, z0: r.z0, z1: r.z1 + 1 }; },
-  drawPrev() { clearHelpers(); W.helpers.add(rectMesh(this.rect(), T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03)); },
-  up(e) {
-    clearHelpers(); showTip(e, null);
-    if (!this.a) return;
-    const r = this.rect();
-    const single = r.x1 - r.x0 === 1 && r.z1 - r.z0 === 1;
-    this.a = null;
-    edit((d) => {
+  // pinta as células no caminho do mouse (amostra a cada meia célula para não pular nenhuma)
+  paintSeg(a, b) {
+    const c = floorCell(), br = this.brush;
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (c / 2)));
+    const cells = [];
+    for (let i = 0; i <= n; i++) {
+      const k = cellOf({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n }, c);
+      const key = k.x0 + ',' + k.z0;
+      if (br.done.has(key)) continue;
+      br.done.add(key); cells.push(k);
+    }
+    if (!cells.length) return;
+    live(() => {
       const lev = getLevel(S.level);
-      let tiles = [];
-      if (single && this.shift) {
-        const reg = roomRegion(S.level, r.x0, r.z0);
-        tiles = [...reg.tiles].filter((k) => reg.outside ? lev.floors[k] : true);
-      } else for (let i = r.x0; i < r.x1; i++) for (let j = r.z0; j < r.z1; j++) tiles.push(i + ',' + j);
+      for (const k of cells) {
+        if (T.opts.floorErase) floorRemoveRect(lev, k.x0, k.z0, r4(k.x0 + c), r4(k.z0 + c));
+        else floorAddRect(lev, k.x0, k.z0, r4(k.x0 + c), r4(k.z0 + c), T.opts.floorSpec);
+      }
+    });
+    sync();
+  },
+  fillRoom(p) {
+    edit(() => {
+      const lev = getLevel(S.level);
+      const reg = roomRegion(S.level, Math.floor(p.x), Math.floor(p.z));
+      const tiles = [...reg.tiles].filter((k) => (reg.outside ? lev.floors[k] : true));
       for (const k of tiles) {
         if (T.opts.floorErase) delete lev.floors[k];
         else lev.floors[k] = { ...T.opts.floorSpec };
       }
     });
   },
-  end() { clearHelpers(); },
+  rect() {
+    const c = floorCell();
+    return { x0: Math.min(this.a.x0, this.b.x0), z0: Math.min(this.a.z0, this.b.z0), x1: r4(Math.max(this.a.x0, this.b.x0) + c), z1: r4(Math.max(this.a.z0, this.b.z0) + c) };
+  },
+  drawPrev() { clearHelpers(); W.helpers.add(rectMesh(this.rect(), T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03)); },
+  up(e) {
+    showTip(e, null);
+    if (this.brush) { this.brush = null; endLive(); return; }
+    clearHelpers();
+    if (!this.a) return;
+    const r = this.rect();
+    this.a = null;
+    edit(() => {
+      const lev = getLevel(S.level);
+      if (T.opts.floorErase) floorRemoveRect(lev, r.x0, r.z0, r.x1, r.z1);
+      else floorAddRect(lev, r.x0, r.z0, r.x1, r.z1, T.opts.floorSpec);
+    });
+  },
+  end() { clearHelpers(); if (this.brush) { this.brush = null; endLive(); } },
 };
 
 tools.opening = {
