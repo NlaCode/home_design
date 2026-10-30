@@ -241,7 +241,7 @@ const tools = {};
 tools.select = {
   hint: 'Clique para selecionar · arraste para mover (paredes levam junto as ligadas a elas; Alt = posição livre) · R gira · Del apaga · Ctrl+D duplica',
   key(e) {
-    if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e); return true; }
+    if (e.key.toLowerCase() === 'r' && W.selection?.kind === 'object') { const sp = objectDef(findObj(W.selection.id))?.span; rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : sp ? Math.PI / 4 : Math.PI / 2, e); return true; }
   },
   down(e) {
     const ndc = ndcFromEvent(e);
@@ -555,7 +555,8 @@ tools.place = {
   },
   key(e) {
     if (e.key.toLowerCase() === 'r') {
-      this.obj.rot = (this.obj.rot || 0) + (e.shiftKey ? Math.PI / 12 : Math.PI / 2);
+      // a rede gira de 45 em 45° (pode ficar na diagonal, de canto a canto)
+      this.obj.rot = (this.obj.rot || 0) + (e.shiftKey ? Math.PI / 12 : objectDef(this.obj)?.span ? Math.PI / 4 : Math.PI / 2);
       if (objectDef(this.obj)?.span) {
         Object.assign(this.obj, fitSpan(this.obj.x, this.obj.z, this.obj.rot, S.level, false));
         this.rebuild();

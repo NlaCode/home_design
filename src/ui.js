@@ -532,8 +532,8 @@ export function renderProps(sel) {
     for (const tg of def.toggles || []) p.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o[tg.key], onchange: (e) => upd((x) => { if (e.target.checked) x[tg.key] = true; else delete x[tg.key]; }) }), tg.label));
     const turn = (a) => rotateObject(o.id, a);
     p.append(h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', title: def.span ? 'Esticar entre as outras duas paredes (R)' : 'Girar 90° (R)', onclick: () => turn(Math.PI / 2) }, icon('rotR', 16), '90°'),
-      def.span ? null : h('button', { class: 'btn', title: 'Girar 15° (Shift+R)', onclick: () => turn(Math.PI / 12) }, icon('rotR', 16), '15°'),
+      h('button', { class: 'btn', title: def.span ? 'Esticar entre as outras duas paredes' : 'Girar 90° (R)', onclick: () => turn(Math.PI / 2) }, icon('rotR', 16), '90°'),
+      def.span ? h('button', { class: 'btn', title: 'Girar 45°: na diagonal, de canto a canto (R)', onclick: () => turn(Math.PI / 4) }, icon('rotR', 16), '45°') : h('button', { class: 'btn', title: 'Girar 15° (Shift+R)', onclick: () => turn(Math.PI / 12) }, icon('rotR', 16), '15°'),
       h('button', { class: 'btn', title: 'Duplicar (Ctrl+D)', onclick: () => duplicateSel() }, icon('copy', 16), 'Duplicar'),
       h('button', { class: 'btn danger', title: 'Apagar (Del)', 'aria-label': 'Apagar (Del)', onclick: () => deleteThing(sel) }, icon('trash', 16))));
     if (def.span) {

@@ -185,3 +185,8 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - Agora o botão Passear chama `pickWalkStart()` (`walk.js`): mostra um aviso ("clique no chão onde o passeio deve começar · Esc cancela"), põe o cursor em mira (`body.walk-pick`) e escuta o primeiro clique esquerdo no canvas em fase de captura, com `stopImmediatePropagation`, para não selecionar nada. O botão direito e a roda continuam mexendo a câmera enquanto se escolhe.
 - O ponto do chão (`planePoint` na altura do andar atual) vai para `startWalk({ x, z, yaw })`, olhando na mesma direção da câmera. Se cair numa parede, a busca do lugar livre mais perto continua valendo.
 - Trocar de modo (`setMode`) ou Esc cancela a escolha (`cancelWalkPick()`).
+
+## 23. Rede de deitar na diagonal (versão 31)
+- `fitSpan()` já calculava o encaixe em qualquer ângulo (o raio de cada lado corrige a espessura da parede pelo ângulo), mas o R girava a rede de 90 em 90°, então ela nunca ficava na diagonal.
+- Agora, para itens com `span` (a rede), R gira 45° (na ferramenta de colocar e com o item selecionado; Shift+R continua 15°). O painel ganhou o botão *45°* ao lado do *90°*.
+- Num canto, a diagonal que atravessa o canto encaixa nas duas paredes vizinhas; a que aponta para dentro do canto normalmente não cabe e a rede fica no suporte (`free`), como antes.
