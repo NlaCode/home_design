@@ -190,3 +190,10 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - `fitSpan()` já calculava o encaixe em qualquer ângulo (o raio de cada lado corrige a espessura da parede pelo ângulo), mas o R girava a rede de 90 em 90°, então ela nunca ficava na diagonal.
 - Agora, para itens com `span` (a rede), R gira 45° (na ferramenta de colocar e com o item selecionado; Shift+R continua 15°). O painel ganhou o botão *45°* ao lado do *90°*.
 - Num canto, a diagonal que atravessa o canto encaixa nas duas paredes vizinhas; a que aponta para dentro do canto normalmente não cabe e a rede fica no suporte (`free`), como antes.
+
+## 24. Arrastar parede leva os itens junto (versão 32)
+- Ao apertar sobre a parede, `wallChainIds()` acha a parede e a continuação reta dela, e `attachedToWalls(paredes, andar)` (`tools.js`) lista os objetos que vão junto:
+  - itens de parede e móveis no chão cuja face fica a até ±5 cm da face da parede (dos dois lados), de frente para ela;
+  - objetos apoiados em cima (`y > 0`) cujo centro cai dentro da base de um móvel da lista.
+  - Tapetes e itens de teto ficam no lugar.
+- As posições originais ficam em `drag.objs`; a cada passo do arraste, cada um recebe o mesmo deslocamento da parede (normal × distância), no mesmo `live()` das paredes. Um único Ctrl+Z desfaz tudo.

@@ -263,7 +263,12 @@ tools.select = {
     } else if (ud.kind === 'wall') {
       sel = { kind: 'wall', id: ud.id };
       const rec = W.walls.get(ud.id), gp = ground(e);
-      if (rec && rec.level === S.level && gp) this.drag = { kind: 'wall', id: ud.id, level: rec.level, start: gp, orig: JSON.parse(JSON.stringify(S.data.levels[rec.level].walls)), moved: false };
+      if (rec && rec.level === S.level && gp) {
+        const orig = JSON.parse(JSON.stringify(S.data.levels[rec.level].walls));
+        // itens presos na parede (e na continuação reta dela) e móveis encostados andam junto
+        const objs = attachedToWalls(orig.filter((x) => wallChainIds(orig, ud.id).has(x.id)), rec.level).map((o) => ({ id: o.id, x: o.x, z: o.z }));
+        this.drag = { kind: 'wall', id: ud.id, level: rec.level, start: gp, orig, objs, moved: false };
+      }
     }
     else if (ud.kind === 'roof') sel = { kind: 'roof', id: ud.id };
     setSelection(sel);
@@ -304,7 +309,10 @@ tools.select = {
       const walls = moveWallKeepingLinks(dr.orig, dr.id, nx * d, nz * d);
       if (!walls) return; // alguma parede ficaria curta demais
       dr.lastD = d;
-      live((dd) => { dd.levels[dr.level].walls = walls; });
+      live((dd) => {
+        dd.levels[dr.level].walls = walls;
+        for (const m of dr.objs) { const oo = dd.objects.find((x) => x.id === m.id); if (oo) { oo.x = Math.round((m.x + nx * d) * 1000) / 1000; oo.z = Math.round((m.z + nz * d) * 1000) / 1000; } }
+      });
       sync();
     } else if (this.drag.kind === 'opening') {
       const rec = W.walls.get(this.drag.wallId);
@@ -329,6 +337,62 @@ tools.select = {
     this.drag = null;
   },
 };
+
+// Ids da parede `id` e das paredes emendadas na mesma reta (ponta com ponta), que andam juntas no arraste.
+export function wallChainIds(walls, id) {
+  const w = walls.find((x) => x.id === id);
+  if (!w) return new Set();
+  const near = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz) < 0.02;
+  const L0 = Math.hypot(w.x2 - w.x1, w.z2 - w.z1) || 1, ux = (w.x2 - w.x1) / L0, uz = (w.z2 - w.z1) / L0;
+  const onLine = (x, z) => Math.abs((x - w.x1) * uz - (z - w.z1) * ux) < 0.02;
+  const ends = (o) => [[o.x1, o.z1], [o.x2, o.z2]];
+  const chain = [w];
+  for (let grow = true; grow; ) {
+    grow = false;
+    for (const o of walls) {
+      if (chain.includes(o) || !onLine(o.x1, o.z1) || !onLine(o.x2, o.z2)) continue;
+      if (chain.some((c) => ends(c).some(([cx, cz]) => ends(o).some(([qx, qz]) => near(cx, cz, qx, qz))))) { chain.push(o); grow = true; }
+    }
+  }
+  return new Set(chain.map((c) => c.id));
+}
+
+// Objetos do andar presos nessas paredes (tomadas, quadros, armários aéreos) ou encostados nelas (até 5 cm de folga),
+// mais o que estiver apoiado em cima desses móveis. Tapetes e itens de teto ficam.
+export function attachedToWalls(walls, level) {
+  const objs = S.data.objects.filter((o) => (o.level ?? 0) === level);
+  const foot = (o) => {
+    const def = objectDef(o), s = o.s || [1, 1, 1], r = o.rot || 0;
+    return { def, hw: (def.w * s[0]) / 2, hd: (def.d * s[2]) / 2, ax: { x: Math.cos(r), z: -Math.sin(r) }, az: { x: Math.sin(r), z: Math.cos(r) } };
+  };
+  const out = new Set();
+  for (const o of objs) {
+    const f = foot(o);
+    if (!f.def || f.def.rug || f.def.ceiling || (o.y || 0) > 0.03 && !f.def.wall) continue;
+    for (const w of walls) {
+      const len = Math.hypot(w.x2 - w.x1, w.z2 - w.z1);
+      if (len < 0.05) continue;
+      const ux = (w.x2 - w.x1) / len, uz = (w.z2 - w.z1) / len, nx = -uz, nz = ux;
+      const cx = Math.abs(nx * f.ax.x + nz * f.ax.z), cz = Math.abs(nx * f.az.x + nz * f.az.z);
+      const across = cx * f.hw + cz * f.hd, along = cx * f.hd + cz * f.hw;
+      const sd = (o.x - w.x1) * nx + (o.z - w.z1) * nz, u = (o.x - w.x1) * ux + (o.z - w.z1) * uz;
+      if (u < -along || u > len + along) continue;
+      const gap = Math.abs(sd) - across - (w.t || 0.15) / 2;
+      if (gap > -0.05 && gap < 0.05) { out.add(o); break; }
+    }
+  }
+  // apoiados em cima de um móvel que vai junto
+  for (const o of objs) {
+    if (out.has(o) || (o.y || 0) <= 0.03 || objectDef(o)?.wall) continue;
+    for (const b of out) {
+      const f = foot(b);
+      if (!f.def || f.def.wall) continue;
+      const dx = o.x - b.x, dz = o.z - b.z;
+      if (Math.abs(dx * f.ax.x + dz * f.ax.z) <= f.hw && Math.abs(dx * f.az.x + dz * f.az.z) <= f.hd) { out.add(o); break; }
+    }
+  }
+  return [...out];
+}
 
 // Move a parede `id` por (ox, oz) mantendo as ligações. Paredes emendadas na mesma linha reta andam juntas
 // (uma parede comprida dividida num cruzamento continua reta). Nas pontas e cruzamentos, as vizinhas deslizam
