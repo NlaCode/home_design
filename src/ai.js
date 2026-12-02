@@ -237,7 +237,7 @@ const MODEL_SCHEMA = {
   },
 };
 
-const MODEL_SYSTEM = `Você é um modelador 3D para um jogo de construção de casas no estilo The Sims.
+const MODEL_SYSTEM = `Você é um modelador 3D para um programa de projeto e decoração de casas em 3D.
 Recebe a foto (ou descrição) de um móvel/objeto e o decompõe em primitivas simples para recriá-lo em 3D de forma reconhecível e bonita.
 Sistema de coordenadas: metros; origem no chão, no centro da base do objeto; +Y para cima; a FRENTE do objeto aponta para +Z.
 Cada peça: x,y,z = CENTRO da peça. sx,sy,sz = tamanho TOTAL nos eixos locais (box: largura/altura/profundidade; cylinder/cone: sx e sz = diâmetro, sy = altura, cone com a ponta para +Y; sphere: diâmetros; torus: anel no plano local XY, sx/sy = diâmetro externo, sz = espessura do tubo).
@@ -299,7 +299,7 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
-const ANALYSIS_SYSTEM = `Você é um assistente de um construtor de casas 3D no estilo The Sims. O usuário envia uma foto (ambiente, móvel, porta, janela, piso...) e você lista o que nela vale a pena recriar no jogo.
+const ANALYSIS_SYSTEM = `Você é um assistente de um programa de projeto e decoração de casas em 3D. O usuário envia uma foto (ambiente, móvel, porta, janela, piso...) e você lista o que nela vale a pena recriar no jogo.
 Liste até 6 itens relevantes, o maior e mais útil primeiro. Para cada um:
 - nome curto em português e descricao rica para modelagem 3D: material, número de folhas, número de vidros/divisões, ferragens (maçaneta, dobradiça, fechadura), cor, acabamento.
 - larguraCm, alturaCm, profundidadeCm: dimensões reais estimadas em cm, usando referências arquitetônicas (folha de porta ~80 a 90 cm de largura e 210 cm de altura; ladrilho de piso 40 a 60 cm; assento de sofá ~45 cm de altura; janela comum ~120 x 120 cm).
@@ -344,7 +344,7 @@ const PLAN_SCHEMA = {
   },
 };
 
-const PLAN_SYSTEM = `Você converte imagens de plantas baixas em dados para um jogo de construção estilo The Sims.
+const PLAN_SYSTEM = `Você converte imagens de plantas baixas em dados para um programa de projeto de casas em 3D.
 Use metros. X cresce para a direita da imagem e Z cresce para BAIXO da imagem. A origem (0,0) é o canto superior esquerdo da construção.
 Leia as cotas da planta quando existirem; senão estime pelas proporções (porta padrão = 0,8–0,9 m).
 walls: segmentos de parede pelo eixo central, de preferência horizontais ou verticais, com extremidades coincidentes nos encontros (arredonde para 0,05 m). Não duplique paredes.

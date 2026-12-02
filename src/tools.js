@@ -730,7 +730,7 @@ export function placementFor(e, o, off = { x: 0, z: 0 }) {
   return { x, z, y, level: L };
 }
 
-// Encosta o móvel na face da parede quando ele chega perto (até 30 cm), como no The Sims.
+// Encosta o móvel na face da parede quando ele chega perto (até 30 cm).
 // Funciona em canto também: depois da primeira parede, tenta uma perpendicular.
 const HUG = 0.3;
 export function hugWalls(x, z, rot, hw, hd, level) {
@@ -919,7 +919,7 @@ tools.wall = {
   },
   drawCursor(c) {
     if (!this.cur) {
-      this.cur = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), new THREE.MeshBasicMaterial({ color: '#7CFC00' }));
+      this.cur = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), new THREE.MeshBasicMaterial({ color: '#2f7cf6' }));
     }
     if (!this.cur.parent) W.scene.add(this.cur);
     this.cur.position.set(c.x, floorY(S.level) + 0.03, c.z);
@@ -956,7 +956,7 @@ const exactRoom = () => (T.opts.roomWCm > 0 && T.opts.roomDCm > 0 ? { w: T.opts.
 
 function roomPreview(r, e) {
   clearHelpers();
-  W.helpers.add(rectMesh(r, '#7CFC00', floorY(S.level) + 0.03));
+  W.helpers.add(rectMesh(r, '#2f7cf6', floorY(S.level) + 0.03));
   for (const [x1, z1, x2, z2] of [[r.x0, r.z0, r.x1, r.z0], [r.x1, r.z0, r.x1, r.z1], [r.x1, r.z1, r.x0, r.z1], [r.x0, r.z1, r.x0, r.z0]]) W.helpers.add(previewWallMesh(x1, z1, x2, z2));
   showTip(e, `${fmtM(r.x1 - r.x0)} × ${fmtM(r.z1 - r.z0)} = ${((r.x1 - r.x0) * (r.z1 - r.z0)).toFixed(2).replace('.', ',')} m²`);
 }
@@ -1047,7 +1047,7 @@ tools.floor = {
     if (!this.a || !(e.buttons & 1)) {
       const k = cellOf(p, c);
       clearHelpers();
-      W.helpers.add(rectMesh({ x0: k.x0, x1: k.x0 + c, z0: k.z0, z1: k.z0 + c }, T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03));
+      W.helpers.add(rectMesh({ x0: k.x0, x1: k.x0 + c, z0: k.z0, z1: k.z0 + c }, T.opts.floorErase ? '#ff4444' : '#2f7cf6', floorY(S.level) + 0.03));
       return;
     }
     this.b = cellOf(p, c);
@@ -1091,7 +1091,7 @@ tools.floor = {
     const c = floorCell();
     return { x0: Math.min(this.a.x0, this.b.x0), z0: Math.min(this.a.z0, this.b.z0), x1: r4(Math.max(this.a.x0, this.b.x0) + c), z1: r4(Math.max(this.a.z0, this.b.z0) + c) };
   },
-  drawPrev() { clearHelpers(); W.helpers.add(rectMesh(this.rect(), T.opts.floorErase ? '#ff4444' : '#7CFC00', floorY(S.level) + 0.03)); },
+  drawPrev() { clearHelpers(); W.helpers.add(rectMesh(this.rect(), T.opts.floorErase ? '#ff4444' : '#2f7cf6', floorY(S.level) + 0.03)); },
   up(e) {
     showTip(e, null);
     if (this.brush) { this.brush = null; endLive(); return; }
@@ -1177,7 +1177,7 @@ tools.roof = {
     const r = rectFrom(this.a, this.b);
     if (r.x1 - r.x0 < 1 || r.z1 - r.z0 < 1) return;
     W.helpers.add(buildRoof({ id: 'pv', level: S.level, x1: r.x0, z1: r.z0, x2: r.x1, z2: r.z1, ...JSON.parse(JSON.stringify(T.opts.roof)) }, true));
-    W.helpers.add(rectMesh(r, '#7CFC00', floorY(S.level) + 0.03));
+    W.helpers.add(rectMesh(r, '#2f7cf6', floorY(S.level) + 0.03));
     showTip(e, `${fmtM(r.x1 - r.x0)} × ${fmtM(r.z1 - r.z0)}`);
   },
   up(e) {

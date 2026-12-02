@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { S } from './state.js';
-import { floorY, LEVEL_H, BASE, clamp, lerp, wallLen, fmtM } from './util.js';
-import { buildWall, buildFloors, buildRoof, roofBaseY } from './build.js';
+import { floorY, wallBaseY, LEVEL_H, BASE, clamp, lerp, wallLen, fmtM } from './util.js';
+import { buildWall, buildFloors, buildRoof, roofBaseY, openingDef } from './build.js';
 import { ITEM_MAP } from './catalog.js';
 import { buildObject, objectDef } from './objects.js';
 import { getTexture } from './textures.js';
@@ -139,7 +139,7 @@ export function initWorld(container) {
   W.underlay = new THREE.Group();
   scene.add(W.underlay);
 
-  W.selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#7CFC00'));
+  W.selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#2f7cf6'));
   W.selBox.visible = false;
   W.selBox.material.depthTest = false;
   W.selBox.renderOrder = 10;
@@ -150,9 +150,9 @@ export function initWorld(container) {
   for (let L = 0; L < 6; L++) W.clipPlanes.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), floorY(L) + 0.35));
 
   W.labels = document.getElementById('labels');
-  const resize = () => {
-    const w = container.clientWidth, h = container.clientHeight;
-    renderer.setSize(w, h);
+  // o tamanho na tela vem do CSS (100%); aqui só o tamanho do desenho
+  W.resizeTo = (w, h) => {
+    renderer.setSize(w, h, false);
     if (W.composer) { W.composer.setPixelRatio(renderer.getPixelRatio()); W.composer.setSize(w, h); }
     W.camera.aspect = w / h;
     W.camera.updateProjectionMatrix();
@@ -160,6 +160,7 @@ export function initWorld(container) {
     W.ortho.left = (-fh * w) / h / 2; W.ortho.right = (fh * w) / h / 2; W.ortho.top = fh / 2; W.ortho.bottom = -fh / 2;
     W.ortho.updateProjectionMatrix();
   };
+  const resize = () => W.resizeTo(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
   new ResizeObserver(resize).observe(container);
   resize();
   buildLot();
@@ -250,6 +251,7 @@ export function buildLot() {
   lot.rotation.x = -Math.PI / 2; lot.position.y = 0.001; lot.receiveShadow = true;
   lot.userData = { kind: 'ground' };
   W.lotLine.add(lot);
+  if (planSaved) { lot.visible = false; line.material.color.set('#8a99ab'); } // terreno recriado durante a planta 2D
   rebuildGrid();
 }
 
@@ -276,10 +278,11 @@ export function rebuildGrid() {
     if (!pts.length) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    W.grid.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity, depthWrite: false })));
+    W.grid.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: W.planMode ? '#6f8299' : '#ffffff', transparent: true, opacity, depthWrite: false })));
   };
-  add(minor, step < 0.2 ? 0.08 : 0.12);
-  add(major, 0.3);
+  // na planta 2D (fundo claro) a grade é cinza-azulada, como papel milimetrado
+  add(minor, W.planMode ? (step < 0.2 ? 0.1 : 0.16) : step < 0.2 ? 0.08 : 0.12);
+  add(major, W.planMode ? 0.34 : 0.3);
   W.grid.position.y = floorY(S.level) + 0.012;
 }
 
@@ -302,7 +305,7 @@ export function setTime(t) {
   const bot = botN.clone().lerp(botDusk, clamp(dusk + day, 0, 1)).lerp(botDay, day * (1 - dusk * 0.7));
   W.sky.material.uniforms.top.value.copy(top);
   W.sky.material.uniforms.bottom.value.copy(bot);
-  W.scene.fog.color.copy(bot);
+  (W.scene.fog || planSaved?.fog)?.color.copy(bot); // na planta 2D a névoa fica guardada
   W.sun.intensity = lerp(0, 2.4, day) + dusk * 0.6;
   W.sun.color.set(dusk > 0.4 ? '#ffc58a' : '#fff3df');
   W.hemi.intensity = lerp(0.1, 0.6, clamp(day + dusk * 0.4, 0, 1));
@@ -439,6 +442,7 @@ export function sync() {
   for (const [id, r] of W.roofs) if (!seenR.has(id)) { disposeGroup(r.group); W.roofs.delete(id); }
 
   syncUnderlay();
+  syncPlanCaps();
   updateVisibility();
   updateCutaway(true);
   updateLights();
@@ -452,7 +456,8 @@ export function makeObjectRecord(o, ghost = false) {
   if (!inner) return null;
   const s = o.s || [1, 1, 1];
   // escadas recalculam os degraus pelas medidas reais, então não são esticadas
-  if (def.stairs) inner.scale.set(1, 1, 1); else inner.scale.set(s[0], s[1], s[2]);
+  // flip = espelhado na largura (o three.js inverte as faces sozinho com escala negativa)
+  if (def.stairs) inner.scale.set(1, 1, 1); else inner.scale.set(s[0] * (o.flip ? -1 : 1), s[1], s[2]);
   const g = new THREE.Group();
   g.add(inner);
   g.position.set(o.x, floorY(o.level) + (o.y || 0), o.z);
@@ -568,7 +573,7 @@ function syncGroupBoxes() {
   const ids = W.selection?.kind === 'group' ? W.selection.ids.filter((id) => W.objs.has(id)) : [];
   while (groupBoxes.length > ids.length) W.scene.remove(groupBoxes.pop());
   while (groupBoxes.length < ids.length) {
-    const b = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#7CFC00'));
+    const b = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#2f7cf6'));
     b.material.depthTest = false; b.renderOrder = 10;
     W.scene.add(b); groupBoxes.push(b);
   }
@@ -750,7 +755,126 @@ export function setPlanMode(on) {
     W.controls.target.set(t.x, floorY(S.level), t.z);
     W.camera.position.copy(W.controls.target).add(off);
   }
+  applyPlanLook(on);
   updateCutaway(true);
+}
+
+// ---------- Planta 2D com cara de programa de projeto ----------
+// fundo claro sem céu nem grama, grade cinza, paredes em faixa escura, janelas em azul e portas com arco de abertura
+const PLAN_BG = '#f3f5f8';
+let planSaved = null;
+function applyPlanLook(on) {
+  const lotFill = W.lotLine.children[1], lotEdge = W.lotLine.children[0];
+  if (on && !planSaved) {
+    planSaved = { fog: W.scene.fog, gmat: W.ground.material, edge: lotEdge?.material.color.getHex() };
+    W.scene.fog = null;
+    W.sky.visible = false;
+    W.scene.background = new THREE.Color(PLAN_BG);
+    W.ground.material = W._planGround || (W._planGround = new THREE.MeshBasicMaterial({ color: PLAN_BG }));
+    if (lotFill) lotFill.visible = false;
+    if (lotEdge) lotEdge.material.color.set('#8a99ab');
+  } else if (!on && planSaved) {
+    W.scene.fog = planSaved.fog;
+    W.sky.visible = true;
+    W.scene.background = null;
+    W.ground.material = planSaved.gmat;
+    if (lotFill) lotFill.visible = true;
+    if (lotEdge && planSaved.edge !== undefined) lotEdge.material.color.setHex(planSaved.edge);
+    planSaved = null;
+  }
+  rebuildGrid();
+  syncPlanCaps();
+}
+
+const capMats = {};
+const capMat = (c) => capMats[c] || (capMats[c] = new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
+const swingMat = new THREE.LineBasicMaterial({ color: '#3d4754', depthTest: false });
+export function syncPlanCaps() {
+  if (!W.planCaps) { W.planCaps = new THREE.Group(); W.planCaps.renderOrder = 6; W.scene.add(W.planCaps); }
+  W.planCaps.traverse((m) => { if (m.geometry) m.geometry.dispose(); });
+  W.planCaps.clear();
+  if (!W.planMode) return;
+  const L = S.level;
+  for (const [, r] of W.walls) {
+    if (r.level !== L) continue;
+    const w = r.wall, len = wallLen(w);
+    if (len < 0.01) continue;
+    const t = w.t || 0.15, st = w.style || 'parede';
+    const color = st === 'vidro' ? '#9cc9ec' : st === 'cerca' || st === 'guarda' ? '#8d97a5' : (w.h || 3) < 2 ? '#5d6775' : '#2b3340';
+    const g = new THREE.Group();
+    g.position.set(w.x1, wallBaseY(L) + LEVEL_H + BASE + 0.05, w.z1);
+    g.rotation.y = -Math.atan2(w.z2 - w.z1, w.x2 - w.x1);
+    // trechos cheios entre as aberturas (a faixa passa t/2 das pontas para fechar os cantos)
+    const ops = (w.openings || []).map((o) => ({ o, u0: o.t - o.w / 2, u1: o.t + o.w / 2, def: openingDef(o.type) })).sort((a, b) => a.u0 - b.u0);
+    const bar = (u0, u1, c, th = t) => {
+      if (u1 - u0 < 0.005) return;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(u1 - u0, th), capMat(c));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set((u0 + u1) / 2, 0, 0);
+      m.renderOrder = 6;
+      g.add(m);
+    };
+    let u = -t / 2;
+    for (const p of ops) {
+      bar(u, p.u0, color);
+      if (p.def?.kind === 'window') { bar(p.u0, p.u1, '#9cc9ec'); bar(p.u0, p.u1, '#4f84b8', Math.min(0.03, t / 3)); }
+      else if (p.def && !p.def.empty) {
+        // porta: folha + arco de 90° para o lado A
+        const pts = [new THREE.Vector3(p.u0, 0, 0), new THREE.Vector3(p.u0, 0, p.o.w)];
+        for (let i = 0; i <= 18; i++) { const a = (Math.PI / 2) * (1 - i / 18); pts.push(new THREE.Vector3(p.u0 + Math.cos(a) * p.o.w, 0, Math.sin(a) * p.o.w)); }
+        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), swingMat);
+        ln.renderOrder = 6;
+        g.add(ln);
+      }
+      u = Math.max(u, p.u1);
+    }
+    bar(u, len + t / 2, color);
+    W.planCaps.add(g);
+  }
+}
+
+// ---------- Imagem em alta resolução (Renderizar) ----------
+export function renderImage(w, h, { ao = true, type = 'image/jpeg', quality = 0.92 } = {}) {
+  const r = W.renderer, cont = W.canvas.parentElement;
+  const pr = r.getPixelRatio();
+  W.selBox.visible = false; W.grid.visible = false; W.helpers.visible = false;
+  groupBoxes.forEach((b) => { b.visible = false; });
+  r.setPixelRatio(1);
+  W.resizeTo(w, h);
+  if (ao && !(W.planMode && !W.walking)) renderWithAO(); else r.render(W.scene, activeCamera());
+  const url = W.canvas.toDataURL(type, quality);
+  r.setPixelRatio(pr);
+  W.resizeTo(Math.max(1, cont.clientWidth), Math.max(1, cont.clientHeight));
+  W.helpers.visible = true;
+  groupBoxes.forEach((b) => { b.visible = true; });
+  updateVisibility();
+  if (W.selection) setSelection(W.selection);
+  renderFrame();
+  return url;
+}
+
+// Retângulo da seleção na tela (px dentro do palco), para a barra de ações flutuante
+const selCorners = Array.from({ length: 8 }, () => new THREE.Vector3());
+const selBoxTmp = new THREE.Box3();
+export function selectionScreenRect() {
+  let box = null;
+  if (W.selection?.kind === 'group') {
+    selBoxTmp.makeEmpty();
+    groupBoxes.forEach((b) => selBoxTmp.union(b.box));
+    box = selBoxTmp;
+  } else if (W.selBox.visible) box = W.selBox.box;
+  if (!box || box.isEmpty()) return null;
+  const cam = activeCamera();
+  const rect = W.canvas.getBoundingClientRect();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = 0;
+  for (let i = 0; i < 8; i++) {
+    const v = selCorners[i].set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+    if (v.z > 1) behind++;
+    const sx = ((v.x + 1) / 2) * rect.width, sy = ((1 - v.y) / 2) * rect.height;
+    x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+  }
+  if (behind === 8) return null;
+  return { x0, y0, x1, y1, w: rect.width, h: rect.height };
 }
 
 export function focusOn(x, z, dist = 26) {

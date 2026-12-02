@@ -1,6 +1,6 @@
 # Documentação do CasaSim
 
-O CasaSim é um programa de arquitetura e decoração no estilo do modo construção do The Sims 4. Ele roda no navegador, em um único arquivo HTML, e permite montar uma casa de vários andares, mobiliar, pintar e criar objetos 3D a partir de fotos.
+O CasaSim é um programa de arquitetura e decoração com a interface no padrão do Planner 5D. Ele roda no navegador, em um único arquivo HTML, e permite montar uma casa de vários andares, mobiliar, pintar e criar objetos 3D a partir de fotos.
 
 Esta pasta explica o que o projeto é e como foi construído, para que qualquer pessoa (ou uma IA em uma nova conversa) entenda o código rapidamente.
 

@@ -16,7 +16,7 @@ Para depurar no console do navegador existe `window.CasaSim` com `S` (estado), `
 ## Regras do código
 
 - **Toda mudança no projeto passa por `edit((d) => { ... })`.** Nunca altere `S.data` diretamente fora dela (exceto em prévias com `beginLive/live/endLive`).
-- **Medidas em metros nos dados, cm na interface.** Use `measure()` (painel de propriedades) ou `cmField()` (painel inferior) em `ui.js`.
+- **Medidas em metros nos dados, cm na interface.** Use `measure()` (inspetor, com botões − / +) ou `cmField()` (gaveta) em `ui.js`.
 - **Cores:** use `colorRow()` ou `matPicker()`; ambos já trazem paleta, seletor, campo HEX e cores recentes.
 - **Textos da interface em português**, frases curtas, dizendo o que acontece.
 - Altura de parede: guardada com a base (`h = visível + 0,12`); converta com `wallVisibleH` / `heightToWallH`.
@@ -80,13 +80,16 @@ Em `src/tools.js`, crie `tools.minha = { hint, down(e), move(e), up(e), key(e), 
 
 - **Ícones:** use `icon('nome')` de `src/icons.js` (Lucide) em botões e controles; emoji só como conteúdo, nunca em controles. Novo ícone: importe do `lucide` e adicione ao mapa `SET`.
 - **Botão só com ícone** precisa de `aria-label` e `title`; botões que ligam/desligam algo usam `aria-pressed`.
-- **Tokens de CSS** (`style.css`, `:root`): `--ctl` (altura mínima dos controles, 34px), `--r-sm` / `--r-md` (cantos), `--muted` (texto secundário com contraste AA), `--green-ink`. Não use cores soltas: use os tokens, que já têm versão clara e escura.
-- **Superfícies neutras:** barra superior, diálogos e painéis são brancos ou escuros; o azul fica só para ação principal e item selecionado.
-- **Ferramentas agrupadas** com separadores (`'-'` em `BUILD_TOOLS`); ações destrutivas usam a classe `danger`.
+- **Tokens de CSS** (`style.css`, `:root`): `--ctl` (altura mínima dos controles, 34px), `--r-sm` / `--r-md` (cantos), `--muted` (texto secundário com contraste AA), `--blue` (destaque), `--panel-2` (fundo de campos). Não use cores soltas: use os tokens.
+- **Sempre claro (padrão Planner 5D):** `index.html` fixa `data-theme="light"` e o CSS não tem tema escuro. Barra superior, trilho, gaveta, diálogos e painéis são brancos sobre fundo cinza-claro; o azul fica só para ação principal, seleção (contorno e prévias `#2f7cf6`) e o logotipo.
+- **Sem referências a jogos:** a identidade é de programa de projeto de casas (logotipo de casa em `.logo`); não use o losango verde nem cite outros produtos na interface.
+- **Layout no padrão dos editores de projeto (estilo Planner 5D):** barra superior (`#topbar`: projeto, andar, chave 2D/3D, Renderizar, Compartilhar), trilho de ícones (`#rail`) que abre a gaveta (`#drawer`, conteúdo em `#panel` via `renderPanel()`), inspetor à direita (`#props`, abas Estilo/Tamanho via `renderProps()`), barra de ações flutuante sobre a seleção (`#selbar`, `refreshSelbar()` + `placeSelbar()` a cada quadro) e canto inferior esquerdo (`#corner`: desfazer/refazer, grade, área). Menus suspensos usam `popover()` + `mitem()` / `switchRow()`.
+- **Ferramentas** em grade de blocos (`BUILD_TOOLS`); ações destrutivas usam a classe `danger`.
 - **Diálogos** (`modal()` em `dom.js`) já têm `role="dialog"`, foco inicial, Tab preso dentro e foco devolvido ao fechar.
 - **Teclado:** `:focus-visible` mostra o contorno azul; não remova `outline`.
 - **Movimento:** animações respeitam `prefers-reduced-motion`.
-- **Celular (≤ 760px):** a dica do rodapé (`#hint`) some e o controle de câmera fica compacto; teste com a largura de 375px.
+- **Celular (≤ 760px):** o trilho vira barra inferior, a gaveta e o inspetor sobem como folhas, a dica (`#hint`) some e a barra superior mostra só o essencial; teste com a largura de 375–390px.
+- **Teste automático:** com `PORT=5188 node serve.mjs` rodando, um script CDP no Edge headless (`--headless=new --enable-unsafe-swiftshader`) consegue clicar, arrastar e tirar capturas; `window.CasaSim.bus` permite emitir `select` para abrir o inspetor sem clicar na cena.
 
 ## Provedores de IA (src/ai.js)
 

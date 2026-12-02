@@ -1,11 +1,12 @@
 // Ponto de entrada do CasaSim
 import * as worldMod from './world.js';
 import { S, onChange, idbGet, replaceProject, findObj, edit } from './state.js';
+import { uid } from './util.js';
 import { initWorld, sync, W, buildLot, setSelection, focusOn, setTime } from './world.js';
 import { initTools, setTool, toolKey, deleteThing, T, fitSpan, rotateObject } from './tools.js';
 import { objectDef } from './objects.js';
 import { initCamera } from './camera.js';
-import { initUI, setMode, changeLevel, pickBuildTool, doUndo, doRedo, duplicateSel, showHelp, renderProps, saveFile } from './ui.js';
+import { initUI, setMode, changeLevel, pickBuildTool, doUndo, doRedo, duplicateSel, showHelp, renderProps, saveFile, openHome, refreshSelbar, refreshCorner } from './ui.js';
 import { openPhotoModal } from './photo.js';
 import { loadDemo } from './demo.js';
 import { bus } from './bus.js';
@@ -21,14 +22,16 @@ async function boot() {
   initUI();
 
   const saved = await idbGet('autosave');
+  let first = false;
   if (saved?.data) {
+    if (saved.projectId) S.projectId = saved.projectId;
     replaceProject(saved.data, saved.assets || {});
     setTime(S.data.time ?? 13);
-    toast('Projeto restaurado. Bem-vindo(a) de volta!', 'ok');
   } else {
+    // primeira visita: o sobrado de exemplo vira o primeiro projeto e abre a tela "Meus projetos"
+    first = true;
     loadDemo();
     setTime(S.data.time ?? 13);
-    welcome();
   }
   buildLot();
   sync();
@@ -36,22 +39,9 @@ async function boot() {
   keyboard();
   dropAnywhere();
   $('#loading')?.remove();
-  window.CasaSim = { S, W, T, edit, sync, setTool, world: worldMod };
-}
-
-function welcome() {
-  const m = modal('Bem-vindo(a) ao CasaSim', h('div', { class: 'welcome' },
-    h('p', {}, 'Monte sua casa como no The Sims: desenhe cômodos, coloque portas e janelas, empilhe andares, mobilie, pinte — e transforme ', h('b', {}, 'fotos em objetos 3D'), '.'),
-    h('div', { class: 'wgrid' },
-      h('div', {}, h('span', {}, icon('build', 22)), h('b', {}, 'Construir'), h('small', {}, 'Cômodos, paredes, pisos, telhados, escadas')),
-      h('div', {}, h('span', {}, icon('buy', 22)), h('b', {}, 'Mobiliar'), h('small', {}, '100+ móveis com cores e medidas reais')),
-      h('div', {}, h('span', {}, icon('paint', 22)), h('b', {}, 'Pintar'), h('small', {}, 'Tintas, azulejos, tijolos, madeira…')),
-      h('div', {}, h('span', {}, icon('photo', 22)), h('b', {}, 'Criar com Foto'), h('small', {}, 'Sua foto vira objeto, textura ou planta'))),
-    h('p', { class: 'muted' }, 'Carregamos um sobrado de exemplo para você explorar. Para girar a câmera use o controle no canto inferior direito, Q / E ou Espaço + arrastar. Como nos jogos: segure o botão direito e mova o mouse para olhar, e use W A S D para andar. A roda dá zoom.'),
-    h('div', { class: 'row end' },
-      h('button', { class: 'btn', onclick: () => { m.close(); showHelp(); } }, 'Ver ajuda'),
-      h('button', { class: 'btn', onclick: async () => { const { newProject } = await import('./state.js'); replaceProject(newProject()); sync(); m.close(); toast('Terreno vazio. Use a ferramenta Cômodo para começar!'); pickBuildTool('room'); } }, 'Começar do zero'),
-      h('button', { class: 'btn primary', onclick: () => m.close() }, 'Explorar o exemplo'))), { cls: 'mid' });
+  window.CasaSim = { S, W, T, edit, sync, setTool, bus, world: worldMod };
+  if (first) setTimeout(() => openHome(), 300);
+  else toast('Projeto restaurado. Bem-vindo(a) de volta!', 'ok');
 }
 
 const CAM_KEYS = ['w', 'a', 's', 'd', 'q', 'e', 'z', 'x', '+', '-', '=', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
@@ -61,6 +51,7 @@ function keyboard() {
     const tag = e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (document.querySelector('.modal-back')) { if (e.key === 'Escape') document.querySelector('.modal-back .modal-head .icon-btn')?.click(); return; }
+    if (document.querySelector('#home.open, .pop')) return; // tela de projetos ou menu aberto: o teclado é deles
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
@@ -72,11 +63,11 @@ function keyboard() {
     if (toolKey(e)) { e.preventDefault(); return; }
     if (k === 'escape') {
       if (T.name === 'place' || T.name !== 'select' && T.name !== 'paint') setTool(T.name === 'paint' ? 'paint' : 'select');
-      setSelection(null); renderProps(null);
+      setSelection(null); renderProps(null); refreshSelbar();
       if (document.body.dataset.mode === 'build') pickBuildTool('select');
       return;
     }
-    if (k === 'delete' || k === 'backspace') { if (W.selection) { deleteThing(W.selection); renderProps(null); } return; }
+    if (k === 'delete' || k === 'backspace') { if (W.selection) { deleteThing(W.selection); renderProps(null); refreshSelbar(); } return; }
     if (k === 'r' && W.selection?.kind === 'object') {
       rotateObject(W.selection.id, e.shiftKey ? Math.PI / 12 : Math.PI / 2, e);
       return;
@@ -90,7 +81,7 @@ function keyboard() {
     if (k === '3') return setMode('paint');
     if (k === '4') return openPhotoModal();
     if (k === 'h' || k === '?') return showHelp();
-    if (k === 'g') { W.showGrid = !W.showGrid; W.grid.visible = W.showGrid; return; }
+    if (k === 'g') { W.showGrid = !W.showGrid; W.grid.visible = W.showGrid; refreshCorner(); return; }
     if (CAM_KEYS.includes(k)) W.keys.add(k);
   });
   window.addEventListener('keyup', (e) => W.keys.delete(e.key.toLowerCase()));
@@ -107,7 +98,8 @@ function dropAnywhere() {
     e.preventDefault();
     if (f.type.startsWith('image/')) openPhotoModal(f);
     else if (f.name.endsWith('.json')) {
-      f.text().then((t) => { const j = JSON.parse(t); replaceProject(j.data, j.assets || {}); sync(); toast('Projeto aberto!', 'ok'); }).catch(() => toast('Arquivo inválido.', 'error'));
+      // arquivo solto na janela abre como projeto novo (não sobrescreve o aberto)
+      f.text().then((t) => { const j = JSON.parse(t); if (!j.data) throw new Error('inválido'); S.projectId = 'p' + uid(); replaceProject(j.data, j.assets || {}); sync(); toast('Projeto aberto!', 'ok'); }).catch(() => toast('Arquivo inválido.', 'error'));
     }
   });
   window.addEventListener('paste', (e) => {

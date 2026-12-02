@@ -2,25 +2,40 @@
 
 ## O que é
 
-Um construtor de casas 3D, em português, inspirado no modo construção do The Sims 4 e em programas de arquitetura (SketchUp, Sweet Home 3D). A meta é ser fácil como um jogo e preciso como um programa de projeto.
+Um construtor de casas 3D, em português, com a organização de tela do Planner 5D e a precisão de programas de arquitetura (SketchUp, Sweet Home 3D). A meta é ser fácil como um jogo e preciso como um programa de projeto.
 
-Pedido original: montar um imóvel como no The Sims, enviar fotos para virarem objetos no jogo, mudar cores de paredes e móveis, criar móveis a partir de imagens e construir casas com mais de um andar.
+Pedido original: montar um imóvel em 3D, enviar fotos para virarem objetos no jogo, mudar cores de paredes e móveis, criar móveis a partir de imagens e construir casas com mais de um andar.
 
-## Modos
+## Layout (padrão Planner 5D)
 
-| Modo | Atalho | O que faz |
+A interface segue a organização dos editores de projeto como o Planner 5D (sem usar a marca dele):
+
+- **Barra superior:** seta para *Meus projetos*, nuvem de salvamento, nome do projeto com menu (renomear, novo, duplicar, abrir/salvar arquivo, mídia, planta baixa, terreno), menu de **andares** (lista, adicionar, ver todos), chave **2D / 3D** no centro, *Passear*, hora do dia, ajustes de exibição, ajuda, **Renderizar** e **Compartilhar**.
+- **Trilho à esquerda:** Buscar, Construir, Interior, Exterior, Pintar, Favoritos, Meus itens, Importar. Cada um abre a **gaveta** do catálogo; clicar de novo recolhe.
+- **Inspetor à direita** com abas **Estilo** (materiais e cores) e **Tamanho** (largura, profundidade, altura, acima do piso, ângulo, com − / +).
+- **Barra de ações** flutuando sobre o item selecionado: Estilo, Duplicar, Favoritar, Girar, Espelhar, Centralizar, Apagar.
+- **Canto inferior esquerdo:** desfazer/refazer, grade e área de piso do andar. Canto inferior direito: câmera e ajuda.
+- **Meus projetos:** vários projetos no navegador, com miniatura, duplicar, renomear, excluir e modelos para começar.
+- **Planta 2D** com fundo claro, grade cinza, paredes escuras, janelas em azul e portas com arco de abertura.
+
+## Seções do trilho
+
+| Seção | Atalho | O que faz |
 |---|---|---|
-| 🔨 Construir | `1` | Ferramentas: Selecionar, Parede, Cômodo, Piso, Portas, Janelas, Escadas, Telhado, Marreta |
-| 🛋️ Mobiliar | `2` | Catálogo com ~70 móveis em 9 categorias + "Meus objetos" (criados por foto) |
-| 🎨 Pintar | `3` | 25 texturas procedurais + paleta + campo HEX + cores recentes |
-| 📷 Criar com Foto | `4` | Foto → objeto 3D, quadro, tapete, textura ou móvel do catálogo |
-| 🚶 Passear | botão | Primeira pessoa (W A S D + botão direito para olhar, igual ao Construir), sobe escadas |
+| Construir | `1` | Ferramentas em blocos (Selecionar, Cômodo, Parede, Piso, Portas, Janelas, Escadas, Telhado, Demolir) + cômodos prontos |
+| Interior / Exterior | `2` | Catálogo por categorias; arraste o item até a planta ou clique e depois clique no lugar |
+| Buscar | — | Busca por nome em todo o catálogo (ignora acentos) |
+| Pintar | `3` | Texturas procedurais + paleta + campo HEX + cores recentes |
+| Favoritos / Meus itens | — | Itens marcados com estrela / objetos criados por foto |
+| Importar | `4` | Foto → objeto 3D, quadro, tapete, textura; planta baixa; abrir arquivo |
+| Passear | botão | Primeira pessoa (W A S D + botão direito para olhar), sobe escadas |
+| Renderizar | botão | Aba **Foto**: imagem em Rascunho, HD, Full HD ou 4K, com modo noturno; fica na mídia do projeto. Aba **Passeio**: a câmera percorre sozinha os cômodos do andar, ao vivo no editor (Espaço pausa, W A S D assume, Esc sai) |
 
 ## Recursos principais
 
 - **Cômodos e paredes** por arraste (encaixe na grade e em 45°) **ou por medida exata** em centímetros (comprimento, largura × profundidade, altura e espessura).
 - **Vários andares** (até 5). Escadas abrem o piso de cima automaticamente.
-- **Paredes recortadas** automaticamente para ver o interior, como no Sims (alto / recortado / baixo).
+- **Paredes recortadas** automaticamente para ver o interior (inteiras / recortadas / baixas).
 - **Portas, vãos livres e janelas** encaixam na parede; medidas em cm escolhidas antes de colocar (largura, altura, peitoril) e editáveis depois (incluindo a distância do início da parede). O vão livre pode ir até o teto.
 - **Telhados** de 4 águas, 2 águas, 1 água e laje, com telhado automático.
 - **Pintura por lado da parede**, Shift pinta o cômodo inteiro, Alt copia a cor (conta-gotas), HEX digitável.

@@ -7,6 +7,9 @@ import {
   Save, FolderOpen, ImageDown, Box, Map, Keyboard, Search, Layers, Ruler, Sun, Sunrise, Moon, Undo2, Redo2,
   Camera, Menu, ChevronUp, ChevronDown, RectangleVertical, SquareBottomDashedScissors, PanelBottom, LandPlot,
   Eraser, Pipette, Info, Sparkles, Move, Check, Scissors, Mountain, Lightbulb, Eye, Orbit,
+  CloudCheck, Cloud, ChevronLeft, ChevronRight, Settings, CircleHelp, Share2, Star, Palette, FlipHorizontal2,
+  Upload, Grid3x3, Maximize, Pencil, Ellipsis, Download, Clapperboard, Square, RectangleHorizontal, ArrowLeft,
+  LayoutGrid, PanelLeftClose, Building2, History, SlidersHorizontal, Play, Pause,
 } from 'lucide';
 
 const SET = {
@@ -19,6 +22,11 @@ const SET = {
   up: ChevronUp, down: ChevronDown, wallsUp: RectangleVertical, wallsCut: SquareBottomDashedScissors,
   wallsDown: PanelBottom, lot: LandPlot, eraser: Eraser, pipette: Pipette, info: Info, sparkles: Sparkles,
   move: Move, check: Check, scissors: Scissors, relief: Mountain, bulb: Lightbulb, eye: Eye, orbit: Orbit,
+  cloudOk: CloudCheck, cloud: Cloud, back: ChevronLeft, next: ChevronRight, settings: Settings, help: CircleHelp,
+  share: Share2, star: Star, style: Palette, flip: FlipHorizontal2, upload: Upload, grid: Grid3x3, fit: Maximize,
+  pencil: Pencil, more: Ellipsis, download: Download, render: Clapperboard, square: Square, rect: RectangleHorizontal,
+  arrowLeft: ArrowLeft, projects: LayoutGrid, collapse: PanelLeftClose, interior: Sofa, exterior: Trees,
+  building: Building2, history: History, sliders: SlidersHorizontal, play: Play, pause: Pause,
   // categorias do catálogo
   sala: Sofa, cozinha: CookingPot, quarto: Bed, banheiro: Bath, escritorio: Laptop, decor: Frame, luz: Lamp,
   externo: Trees, jantar: Utensils, eletrica: Plug, meus: Images,

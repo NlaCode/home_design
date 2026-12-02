@@ -4,7 +4,7 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 
 ## 1. Pesquisa
 
-- **Modo construção do The Sims 4:** ferramentas de cômodo por arraste, paredes que se recortam para mostrar o interior, troca de andar, telhados automáticos, pintura por lado da parede, Shift para aplicar ao cômodo inteiro, conta-gotas. Referência: [dicas de construção no Sims 4](https://www.thegamer.com/sims-4-level-up-building-skills-tips/).
+- **Construtores de casa 3D:** ferramentas de cômodo por arraste, paredes que se recortam para mostrar o interior, troca de andar, telhados automáticos, pintura por lado da parede, Shift para aplicar ao cômodo inteiro, conta-gotas.
 - **Programas de arquitetura (SketchUp, Sweet Home 3D, Planner 5D):** planta 2D com cotas, medidas digitadas, exportação 3D, decalque de planta baixa.
 - **Bibliotecas:** [three.js](https://threejs.org) para o 3D; [@imgly/background-removal](https://unpkg.com/@imgly/background-removal@1.5.8/README.md) para remover fundo com IA no navegador; transformers.js (Depth Anything) para estimar profundidade; SDK oficial da Anthropic para o Claude.
 
@@ -59,7 +59,7 @@ O CasaSim foi construído do zero em outubro de 2026, com o Claude (Claude Code 
 
 ## 6. Revisão de design (versão 6)
 
-- Pedido: usar o Mobbin como referência de boas práticas. O conector do Mobbin respondeu que exige plano pago, então a revisão seguiu padrões consolidados de apps de criação (Figma, Canva, The Sims 4, SketchUp) e as diretrizes WCAG 2.1 AA.
+- Pedido: usar o Mobbin como referência de boas práticas. O conector do Mobbin respondeu que exige plano pago, então a revisão seguiu padrões consolidados de apps de criação (Figma, Canva, SketchUp) e as diretrizes WCAG 2.1 AA.
 - Mudanças: ícones Lucide no lugar de emojis nos controles; barra superior neutra; ferramentas agrupadas; ícones mais claros para os modos de parede; contraste do texto secundário corrigido; contorno de foco para teclado; diálogos acessíveis; respeito a "reduzir movimento"; painel de objeto reordenado (ações → medidas → cores); ícone de busca no catálogo; ajuste do celular.
 
 ## 7. Visual inspirado no Planner 5D (versão 7)
@@ -232,3 +232,30 @@ Cinco fotos novas na pasta, uma por item (o nome do arquivo diz o que é). Tudo 
 - **Pincel.** Ao apertar, `beginLive()`; cada movimento com o botão apertado chama `paintSeg(último, atual)`, que amostra o caminho a cada meia célula (para não pular nenhuma num movimento rápido) e pinta as células novas com `floorAddRect()` dentro de `live()`. O tamanho da célula é `W.gridStep` (1 m a 10 cm). Um `Set` guarda as células já pintadas na pincelada. Ao soltar, `endLive()`: a pincelada inteira é um passo de desfazer.
 - **Apagar** usa a nova `floorRemoveRect()` (`floors.js`), que recorta o retângulo dos pedaços de cada ladrilho (`subtract`) e apaga o ladrilho se ficar vazio.
 - **Retângulo** agora também usa a grade (antes era sempre 1 m) e `floorAddRect` / `floorRemoveRect`, então aceita ladrilhos parciais. **Shift+clique** continua preenchendo o cômodo (`roomRegion`).
+
+## 30. Interface no padrão do Planner 5D (versão 38)
+- Pedido: recriar o layout inteiro se baseando no editor web do Planner 5D. Fontes analisadas: página inicial, galeria de ideias e uma página de projeto, e os artigos da central de ajuda ("How to navigate through Planner 5D", "Keyboard shortcuts and navigation controls (Web)", "How to Edit an Object", "How to add a room", "How to change a wall color?", "How to Rotate Items"). A marca, o logotipo e as cores do Planner 5D não foram copiados: o app continua sendo o CasaSim.
+- **O que veio do Planner 5D:** barra superior com seta para a lista de projetos, nuvem de salvamento, nome do projeto com menu, menu de andares, chave 2D/3D no centro, Renderizar e Compartilhar; trilho de ícones à esquerda (Buscar, Construir, Interior, Exterior, Favoritos, Importar…) abrindo o catálogo; cômodos prontos; barra de ações sobre o item selecionado (Estilo, Duplicar, Favorito, Centralizar, Espelhar, Apagar, Girar); painel com abas Estilo/Tamanho (Altura, Largura, Profundidade, Acima do piso, Ângulo, com − / +); materiais por lado da parede; desfazer/refazer, grade e área no canto inferior esquerdo; "?" no canto inferior direito; renderização em Rascunho/HD/4K com luz do teto e modo noturno e "mídia do projeto"; lista de projetos com modelos; botão direito arrasta a planta no 2D.
+- **Estrutura:** `index.html` ganhou `#work` (trilho + palco), `#rail`, `#drawer`, `#selbar` e `#corner`; o painel inferior saiu. `ui.js` foi reescrito em torno de `setSection()`; `setMode()` continua existindo para os atalhos 1–4 e para `photo.js`.
+- **Planta 2D:** `applyPlanLook()` / `syncPlanCaps()` em `world.js` (fundo claro, grade cinza, faixas escuras nas paredes, janelas azuis, arco das portas). `setTime()` passou a tolerar a névoa desligada no 2D (bug encontrado no teste).
+- **Projetos:** `saveNow()` em `state.js` grava `proj:<id>` e o índice `projects`; miniatura gerada por `renderImage(480, 300)` ao abrir "Meus projetos" ou trocar de projeto.
+- **Espelhar:** `o.flip` inverte a escala X do modelo em `makeObjectRecord()`.
+- **Arrastar do catálogo:** `dragPlace()` liga a ferramenta `place` ao passar 6 px e repassa `move`/`down` ao soltar sobre o canvas (`document.elementFromPoint`).
+- Testes: Edge headless via CDP em 1440×900 (tema claro e escuro) e 390×844: tela de projetos, 2D/3D, catálogo, arraste até a planta (79 → 80 objetos), seleção com barra e abas, espelhar, favoritar, ajustes, menus, cômodo pronto num projeto novo (4 paredes, 12,0 m²), parede com material por lado, render Rascunho com mídia salva. Sem erros de console.
+
+## 31. Tema claro fixo e identidade própria (versão 39)
+- Pedido: layout sempre em modo claro, o mais parecido possível com o Planner 5D, sem referências a jogos, mantendo todas as funções.
+- `index.html` fixa `data-theme="light"`; os blocos de tema escuro saíram do `style.css` e a opção *Tema* saiu dos Ajustes.
+- Logotipo: casa num quadrado azul (`.logo`) no lugar do losango verde, também na tela de carregamento.
+- Contorno de seleção, grupo e prévias de ferramenta passaram de verde-limão para o azul de destaque (`#2f7cf6`).
+- Textos: prompts da IA (`ai.js`), comentários (`tools.js`, `util.js`), `LEIA-ME.md` e `docs/` descrevem o app como programa de projeto de casas.
+
+## 32. Passeio automático pelos cômodos (versão 40)
+- Pedido: a renderização poder ser um passeio pelo ambiente, por dentro, mantendo a foto. Escolhas do dono: trajeto **automático por cômodos** e **reprodução ao vivo no app** (sem arquivo de vídeo).
+- **Renderizar** ganhou as abas **Foto | Passeio** (a última aba usada fica em `casasim.rendertab`). Na aba Passeio: velocidade (lenta 0,8 · normal 1,2 · rápida 2 m/s, em `casasim.tourspeed`), *Olhar em volta em cada cômodo* e as mesmas chaves de luz; *Sombras de contato* ficou só na Foto. Luz e hora do passeio voltam ao normal quando ele termina (`bus.on('walk')`).
+- **Cômodos:** `findRooms(L)` (`walk.js`) varre a área das paredes com `roomRegion()` (o mesmo preenchimento em grade de 1 m da ferramenta de piso) e guarda as regiões fechadas com pelo menos 2 m².
+- **Navegação:** grade de 20 cm (`buildNav`); célula livre = `blocked()` do Passear (portas liberam a parede). Custos: +4 colado em parede, +1,5 perto, +25 sobre móveis e escadas (tapetes e itens de parede não contam). A* com 8 vizinhos sem cortar quina.
+- **Ordem:** começa no cômodo mais perto de onde a câmera olhava e vai sempre para o vizinho mais barato pelo caminho; cômodos sem porta que chegue ficam de fora (aviso). Cada trecho é encurtado em linha reta onde dá (`clearLine` evita quinas e móveis) e vira uma `CatmullRomCurve3` centrípeta.
+- **Reprodução:** reaproveita o `startWalk()`; `st.tour` faz `step()` chamar `tourStep()`, que anda pela curva com aceleração na saída e freio na chegada, olha 1,2 m à frente e, em cada cômodo, olha para os lados por 5 s. HUD com cômodo atual, Pausar/Continuar (Espaço) e Sair; qualquer tecla W A S D/setas encerra o automático e continua como passeio livre.
+- Ícones novos: `play` e `pause` (Lucide). O HUD do Passear perdeu o emoji.
+- Testes: Edge headless via CDP com o sobrado de exemplo. 4 cômodos no térreo, percurso de ~46 s em velocidade normal, câmera sempre a 0,86 m ou mais das paredes fora das portas; pausa, troca para passeio livre com W, Esc e aba Foto (Rascunho salvo na mídia) conferidos. Como o headless quase não roda `requestAnimationFrame`, os quadros do passeio foram avançados chamando `W.onFrame` direto.

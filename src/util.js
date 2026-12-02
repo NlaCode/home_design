@@ -83,7 +83,7 @@ export function loadImage(src) {
   });
 }
 
-// Paleta estilo The Sims para os seletores de cor
+// Paleta dos seletores de cor
 export const PALETTE = [
   '#ffffff', '#f4efe6', '#e8dcc8', '#d9c3a0', '#b8956a', '#8a6340', '#5c3d24', '#3a2616',
   '#f2f2f2', '#c8c8c8', '#9a9a9a', '#6b6b6b', '#444444', '#222222', '#111111', '#000000',

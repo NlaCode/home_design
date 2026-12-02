@@ -1,12 +1,12 @@
 # CasaSim — notas para o assistente
 
-Construtor de casas 3D no estilo The Sims 4 (three.js), interface e documentação em **português**. Documentação completa em [docs/](docs/README.md).
+Construtor de casas 3D (three.js) com interface no padrão do Planner 5D (topo com 2D/3D, trilho + gaveta de catálogo, inspetor Estilo/Tamanho, barra de ações sobre a seleção, Meus projetos, Renderizar), interface e documentação em **português**. Documentação completa em [docs/](docs/README.md).
 
 ## Comandos
 
 - `npm run build` → gera `CasaSim.html` (offline, dois cliques) e `online/CasaSim.html` (versão publicada).
 - `npm start` → servidor em http://localhost:5173 (no app: `.claude/launch.json`, nome `casasim`).
-- Depuração no navegador: `window.CasaSim` (`S`, `W`, `T`, `edit`, `sync`, `setTool`, `world`).
+- Depuração no navegador: `window.CasaSim` (`S`, `W`, `T`, `edit`, `sync`, `setTool`, `bus`, `world`).
 
 ## Regras
 

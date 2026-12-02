@@ -29,7 +29,7 @@ ARQUITETURA/
 | `catalog.js` | Catálogo de móveis: cada item é construído com primitivas (caixas arredondadas, cilindros…) pelo construtor `K` |
 | `objects.js` | Monta qualquer objeto: do catálogo ou personalizado (recorte, relevo, bloco, painel, tapete, modelo da IA) |
 | `tools.js` | Ferramentas de mouse: selecionar/mover, colocar, parede, cômodo, piso, aberturas, telhado, marreta, pintura |
-| `ui.js` | Interface: barra superior, barra de ferramentas, painel inferior (opções/catálogo/pintura), painel de propriedades, menu, ajuda |
+| `ui.js` | Interface no padrão Planner 5D: barra superior (menu do projeto, andares, 2D/3D, hora, ajustes, Renderizar, Compartilhar), trilho + gaveta (Buscar, Construir, Interior, Exterior, Pintar, Favoritos, Meus itens, Importar), inspetor com abas, barra de ações flutuante, tela "Meus projetos", janela Renderizar, ajuda |
 | `photo.js` | Janela "Criar com Foto" e "Planta baixa" (decalque ou IA) |
 | `imaging.js` | Processamento de imagem: remoção de fundo, cores dominantes, contorno (silhueta), mapa de altura, IA no navegador (via CDN) |
 | `ai.js` | Integração com IA em JSON estruturado, com dois provedores (Gemini grátis e Claude pago): modelar objeto, analisar foto, ler planta baixa |
@@ -37,10 +37,10 @@ ARQUITETURA/
 | `world.js` (render) | Ambiente PMREM, `W.lightsOn` (luzes de dia), `W.realista` (EffectComposer + GTAOPass), `renderFrame()` |
 | `ai.js` | Camada de provedores (`getProvider`/`setProvider`, `ask()` roteia para Gemini via `fetch` ou Claude via SDK; `toGeminiSchema()`) e chamadas: `aiAnalyzePhoto()` (o que há na foto), `aiModelObject()` (peças 3D, em streaming) e `aiFloorPlan()`; gancho `window.CasaSim.fakeAI` para testar sem gastar (vale para os dois provedores) |
 | `icons.js` | Ícones da interface (biblioteca Lucide, pacote `lucide`): `icon(nome, tamanho)` devolve um `<svg>` decorativo; inclui ícone próprio de escada |
-| `walk.js` | Modo Passear: primeira pessoa, colisão com paredes, portas, escadas |
+| `walk.js` | Modo Passear: primeira pessoa, colisão com paredes, portas, escadas; passeio automático por cômodos (`findRooms`, `planTour`, `startTour`) |
 | `demo.js` | Casa de exemplo (sobrado 12 × 10 m) |
 | `dom.js` / `bus.js` | Utilitários de DOM (`h()`, `modal`, `toast`) e um pequeno barramento de eventos |
-| `index.html` / `style.css` | Estrutura da página e estilos (tema claro/escuro por variáveis CSS) |
+| `index.html` / `style.css` | Estrutura da página e estilos (tema claro fixo, cores em variáveis CSS no `:root`) |
 
 ## Fluxo de dados
 
@@ -71,6 +71,8 @@ flowchart LR
 
 ## Interface
 
-- `body[data-mode]` controla o modo (build/buy/paint). O painel inferior é redesenhado por `renderPanel()` e o painel de propriedades por `renderProps(sel)`.
-- Componentes reutilizáveis em `ui.js`: `matPicker` (texturas + paleta + HEX + recentes), `colorRow` (cor de propriedade com HEX), `measure` (campo em cm + controle deslizante), `cmField` (campo em cm do painel inferior).
-- Eventos (`bus.js`): `changed`, `select`, `tool`, `tool-opts`, `custom-created`, `texture-created`, `walk`.
+- `U.section` (seção do trilho) define `body[data-mode]` (build/buy/paint) por `setSection()`. A gaveta é redesenhada por `renderPanel()` e o inspetor por `renderProps(sel)`.
+- Componentes reutilizáveis em `ui.js`: `matPicker` (texturas + paleta + HEX + recentes), `colorRow` (cor de propriedade com HEX), `measure` (campo em cm com − / + e controle deslizante), `cmField` (campo em cm da gaveta), `popover` / `mitem` / `switchRow` (menus suspensos), `itemButton` (cartão do catálogo: clique = colocar, arrastar até a cena = soltar no lugar, estrela = favorito).
+- Eventos (`bus.js`): `changed`, `select`, `tool`, `tool-opts`, `custom-created`, `texture-created`, `walk`, `build-tool` (abre Construir com uma ferramenta).
+- **Projetos:** `S.projectId` identifica o projeto aberto. `saveNow()` (chamado pelo salvamento automático) grava `autosave` (cópia de trabalho), `proj:<id>` e o índice `projects` (`{ id, name, updated, thumb }`) no IndexedDB; `onSaveState()` alimenta a nuvem da barra superior. Renderizações ficam em `media:<id>` (até 16).
+- **Planta 2D (`world.js`):** `applyPlanLook()` troca céu, névoa e grama por fundo claro e grade cinza; `syncPlanCaps()` desenha as paredes do andar como faixas escuras, janelas em azul e portas com arco de abertura. `renderImage(w, h)` renderiza fora da tela na resolução pedida; `selectionScreenRect()` dá o retângulo da seleção na tela.

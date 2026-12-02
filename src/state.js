@@ -24,6 +24,8 @@ export const S = {
   history: [],
   future: [],
   level: 0,
+  projectId: 'p' + uid(), // projeto aberto (lista em "Meus projetos")
+  saving: false,
 };
 
 export function onChange(fn) { listeners.add(fn); }
@@ -152,12 +154,27 @@ export function usedAssets() {
   return used;
 }
 
-export const autosave = debounce(() => {
+// Status do salvamento automático (nuvem no topo): 'saving' ao mudar, 'saved' ao gravar
+const saveListeners = new Set();
+export function onSaveState(fn) { saveListeners.add(fn); }
+function saveState(st) { S.saving = st === 'saving'; saveListeners.forEach((f) => f(st)); }
+
+// Grava o projeto aberto: cópia de trabalho ('autosave') + entrada em "Meus projetos"
+export async function saveNow() {
   const used = usedAssets();
   const assets = {};
   for (const id of used) assets[id] = S.assets[id];
-  idbSet('autosave', { data: S.data, assets, savedAt: Date.now() });
-}, 800);
+  const rec = { data: S.data, assets, savedAt: Date.now(), projectId: S.projectId };
+  await idbSet('autosave', rec);
+  await idbSet('proj:' + S.projectId, rec);
+  const idx = (await idbGet('projects')) || [];
+  const e = idx.find((p) => p.id === S.projectId);
+  if (e) { e.name = S.data.name; e.updated = rec.savedAt; } else idx.unshift({ id: S.projectId, name: S.data.name, updated: rec.savedAt, thumb: null });
+  await idbSet('projects', idx);
+  saveState('saved');
+}
+const autosaveLater = debounce(() => { saveNow(); }, 800);
+export function autosave() { saveState('saving'); autosaveLater(); }
 
 export function exportProject() {
   const used = usedAssets();

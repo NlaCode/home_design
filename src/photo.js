@@ -566,7 +566,7 @@ export function openPhotoModal(initialFile) {
     const id = addOpeningDef({ name: P.name || (isWin ? 'Minha janela' : 'Minha porta'), kind: isWin ? 'window' : 'door', w: P.w, h: P.h, sill: isWin ? P.sill : 0, colors: { ...def.colors }, parts: def.parts });
     m.close();
     T.opts.opening = id;
-    document.querySelector(`#toolbar .tool[data-tool="${isWin ? 'window' : 'door'}"]`)?.click();
+    bus.emit('build-tool', isWin ? 'window' : 'door');
     toast(`"${def.name}" está em ${isWin ? 'Janelas › Minhas janelas' : 'Portas › Minhas portas'}. Agora clique numa parede para colocar.`, 'ok', 5000);
   }
 
